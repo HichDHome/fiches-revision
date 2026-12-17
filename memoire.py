@@ -197,7 +197,8 @@ def enregistrer_fiche(data, nom_fichier, police=None, pages=2):
             if definition.strip() != entree["definition"].strip():
                 entree["variantes"] = list(set(
                     entree.get("variantes", []) + [definition.strip()]))[:3]
-                appris["conflits"].append(terme)
+                appris["conflits"].append(
+                    (terme, entree["definition"]))
             else:
                 appris["termes_confirmes"] += 1
         else:

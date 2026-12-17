@@ -12,3 +12,4 @@ __pycache__/
 *.pyc
 debug_*.txt
 WebParserDump.txt
+*_fiche.json
