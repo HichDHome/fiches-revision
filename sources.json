@@ -1,0 +1,44 @@
+{
+  "user_agent": "Psychodata/0.1 (fiches de revision - usage personnel)",
+  "sources": {
+    "wikipedia_fr": {
+      "type": "wikipedia",
+      "actif": true,
+      "lang": "fr",
+      "limite": 3,
+      "description": "Encyclopédie libre - définitions et repères (base maison)"
+    },
+    "wikipedia_en": {
+      "type": "wikipedia",
+      "actif": false,
+      "lang": "en",
+      "limite": 3,
+      "description": "English Wikipedia - souvent plus complet en neurosciences"
+    },
+    "wikidata": {
+      "type": "wikidata",
+      "actif": true,
+      "lang": "fr",
+      "limite": 3,
+      "description": "Base de connaissances structurée (liens entre concepts)"
+    },
+    "openalex": {
+      "type": "openalex",
+      "actif": true,
+      "limite": 5,
+      "description": "250M+ travaux scientifiques indexés (publications en psychologie)"
+    },
+    "pubmed": {
+      "type": "pubmed",
+      "actif": true,
+      "limite": 5,
+      "description": "35M+ références biomédicales avec résumés (neurosciences, psychiatrie)"
+    },
+    "hal": {
+      "type": "hal",
+      "actif": true,
+      "limite": 5,
+      "description": "Archive ouverte française (thèses, articles de psychologie francophones)"
+    }
+  }
+}

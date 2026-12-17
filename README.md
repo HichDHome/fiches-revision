@@ -1,0 +1,136 @@
+# Psychodata — fiches de révision A5 recto/verso (.docx, modifiable dans Word)
+
+## Interface graphique
+
+Lanceur : double-clic sur **Psychodata.bat** (ou `python interface.py`).
+
+4 onglets :
+1. **Fiche** — charger/éditer le JSON (bouton « Nouveau (modèle) »), générer
+   le .docx (la police est suggérée par la mémoire), ouvrir avec Word
+2. **Cours (PDF)** — extraire le texte d'un PDF de cours
+3. **Psychodata** — recherche dans les sources ouvertes (cases à cocher)
+4. **Mémoire** — glossaire appris, statistiques, historique
+
+---
+
+
+## Ce que ça produit
+
+Un fichier **.docx de 2 pages A5** :
+- **page 1 = recto** de la fiche, **page 2 = verso**
+- mise en page fidèle au modèle : bandeaux de section bleu foncé numérotés,
+  tableaux à lignes alternées, encadré méta, bandeau rouge « Attention
+  particulière »
+- **entièrement modifiable dans Word** (texte, tableaux, styles)
+
+Impression : dans Word → Imprimer → **« 2 pages par feuille »** (la feuille
+passe automatiquement en A4 paysage) + **recto verso** → chaque feuille A4
+donne une fiche A5 recto/verso. Vous pouvez aussi imprimer directement sur
+papier A5.
+
+## Utilisation
+
+```bash
+python generateur_docx.py exemple_CM2_psychopatho.json -o ma_fiche.docx
+python generateur_docx.py ma_fiche.json --police 6.8   # si ça déborde
+```
+
+## Format du JSON
+
+Voir `exemple_CM2_psychopatho.json` (exemple complet rempli avec le cours
+CM2 Psychopatho). Structure :
+
+```jsonc
+{
+  "titre": "CM N°2 — Psychopathologie",
+  "sous_titre": "...",
+  "meta": { "Matière": "...", "N° CM / Séance": "...", "Thème abordé": "..." },
+  "recto": [ /* sections 1 à 4 */ ],
+  "verso": [ /* sections 5 à 8 + bloc attention */ ]
+}
+```
+
+Types de sections :
+
+| type       | champs                                   |
+|------------|------------------------------------------|
+| `liste`    | `items` (textes ou `{terme, detail}`)    |
+| `table`    | `colonnes`, `lignes`, `largeurs` optionnel (fractions) |
+| `attention`| `texte` (bandeau rouge, fin de verso)    |
+
+## Workflow avec un PDF de cours
+
+1. `python extraire_texte.py mon_cours.pdf` → texte brut
+2. Remplir le JSON à partir du texte (à la main, ou demander à l'IA de le
+   remplir en respectant le schéma ci-dessus)
+3. `python generateur_docx.py ma_fiche.json`
+4. Ajuster dans Word si besoin (c'est du .docx, tout est éditable)
+
+## Ajustements utiles
+
+- `--police X` : taille de base du texte (défaut 6.5 ; réduire si ça déborde
+  sur une 3e page, augmenter jusqu'à ~7.5 si la fiche est courte)
+- couleurs, marges : en tête de `generateur_docx.py` (variables `BAND`,
+  `ACCENT`, `MARGIN`...)
+
+## Fichiers
+
+- `generateur_docx.py` — le générateur (JSON → .docx)
+- `extraire_texte.py` — PDF de cours → texte brut
+- `exemple_CM2_psychopatho.json` — exemple complet (CM2 Psychopatho)
+- `CM2_Psychopatho_fiche.docx` — la fiche générée
+- `apercu_page1.png` / `apercu_page2.png` — aperçus du rendu
+
+---
+
+## Psychodata : sources ouvertes & apprentissage
+
+### psychodata.py — moteur de sources ouvertes
+
+```bash
+python psychodata.py "dopamine"                     # toutes les sources actives
+python psychodata.py "effet Stroop" -s wikipedia_fr,pubmed
+python psychodata.py --lister                       # voir le registre
+```
+
+Sources du registre (`sources.json`, extensible — ajoute les tiennes) :
+
+| Source | Type | Contenu |
+|---|---|---|
+| `wikipedia_fr` | encyclopédie | Définitions et repères (la « base maison ») |
+| `wikipedia_en` | encyclopédie | Souvent plus complet en neurosciences (inactif par défaut) |
+| `wikidata` | connaissances | Entités structurées, liens entre concepts |
+| `openalex` | publications | 250M+ travaux scientifiques indexés, citations |
+| `pubmed` | publications | 35M+ références biomédicales, neurosciences & psychiatrie |
+| `hal` | publications | Archive ouverte française, thèses et articles francophones |
+
+Autres bases ouvertes envisageables (connecteurs à ajouter dans `psychodata.py`) :
+OpenEdition/Revues.org, Persée, Theses.fr, OSF, Zenodo, OpenCitations, PhilPapers,
+OpenStax (manuels libres). Tout ce qui a une API ouverte peut être branché.
+
+### memoire.py — l'apprentissage entre les fiches
+
+Chaque génération enrichit `memoire_psychodata.json` :
+
+- **glossaire cumulé** : les définitions de chaque fiche sont mémorisées et
+  dédupliquées ; une définition retrouvée identique est « confirmée » (fiabilité ↑) ;
+  une définition divergente est signalée (contrôle de cohérence)
+- **auteurs connus** : cumulés d'une fiche à l'autre
+- **suggestion de police** : la densité (caractères) et la police qui a « tenu »
+  sur 2 pages sont mémorisées ; la prochaine fiche de densité similaire part
+  directement de la bonne taille — plus d'itérations à tâtons
+- **journal** : historique des générations
+
+```bash
+python memoire.py --stats            # ce que le système a appris
+python memoire.py --glossaire        # le glossaire cumulé
+python memoire.py --glossaire "synapse"
+```
+
+Le générateur enregistre et suggère automatiquement (aucune manipulation) :
+
+```bash
+python generateur_docx.py ma_fiche.json
+# Mémoire : police suggérée 6.0 (fiches similaires)
+# Mémoire : +9 termes, 9 confirmés
+```

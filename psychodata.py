@@ -1,0 +1,216 @@
+# -*- coding: utf-8 -*-
+"""
+Psychodata : moteur de recherche dans des bases ouvertes de psychologie /
+neurosciences, au service des fiches de révision.
+
+Sources actuelles (voir sources.json — ajoute les tiennes librement) :
+    wikipedia_fr/en : encyclopédie libre (définitions, repères)
+    wikidata        : base de connaissances structurée
+    openalex        : 250M+ travaux scientifiques indexés
+    pubmed          : 35M+ références biomédicales (résumés inclus)
+    hal             : archive ouverte française (thèses, articles)
+
+Usage :
+    python psychodata.py "dopamine"                  # toutes les sources actives
+    python psychodata.py "effet Stroop" -s wikipedia_fr,pubmed
+    python psychodata.py "Trouble déficitaire de l'attention" --json resultat.json
+    python psychodata.py --lister                    # sources disponibles
+"""
+
+import argparse
+import json
+import sys
+import urllib.parse
+import urllib.request
+
+FICHIER_SOURCES = "sources.json"
+UA = "Psychodata/0.1 (fiches de revision - usage personnel)"
+
+
+# ----------------------------------------------------------------------------
+# Registre
+# ----------------------------------------------------------------------------
+def charger_sources():
+    with open(FICHIER_SOURCES, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _get(url, timeout=15):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8", errors="replace"))
+
+
+# ----------------------------------------------------------------------------
+# Connecteurs (une fonction par type de source)
+# ----------------------------------------------------------------------------
+def src_wikipedia(req, cfg):
+    """Recherche + extrait texte de l'intro des articles."""
+    api = f"https://{cfg.get('lang', 'fr')}.wikipedia.org/w/api.php"
+    d = _get(f"{api}?action=query&list=search&srsearch="
+             f"{urllib.parse.quote(req)}&format=json&srlimit={cfg.get('limite', 3)}")
+    titres = [h["title"] for h in d.get("query", {}).get("search", [])]
+    if not titres:
+        return []
+    d2 = _get(f"{api}?action=query&prop=extracts&explaintext=1&exintro=1&format=json"
+              f"&titles={urllib.parse.quote('|'.join(titres))}&redirects=1")
+    pages = d2.get("query", {}).get("pages", {})
+    out = []
+    for pid, p in pages.items():
+        extrait = (p.get("extract") or "").strip()
+        if extrait:
+            out.append({"titre": p.get("title", ""),
+                        "texte": extrait[:800],
+                        "url": f"https://{cfg.get('lang', 'fr')}.wikipedia.org/wiki/"
+                               f"{urllib.parse.quote(p.get('title', '').replace(' ', '_'))}"})
+    return out
+
+
+def src_wikidata(req, cfg):
+    """Recherche d'entités et récupération de leur description."""
+    lang = cfg.get("lang", "fr")
+    d = _get(f"https://www.wikidata.org/w/api.php?action=wbsearchentities"
+             f"&search={urllib.parse.quote(req)}&language={lang}&format=json"
+             f"&limit={cfg.get('limite', 3)}")
+    out = []
+    for e in d.get("search", []):
+        out.append({"titre": e.get("label", ""),
+                    "texte": f"{e.get('description', '')} "
+                             f"[id: {e.get('id', '')}]",
+                    "url": e.get("concepturi", "")})
+    return out
+
+
+def src_openalex(req, cfg):
+    """Travaux scientifiques indexés (titre, année, venue)."""
+    d = _get("https://api.openalex.org/works?search="
+             f"{urllib.parse.quote(req)}&per-page={cfg.get('limite', 5)}"
+             "&select=title,publication_year,doi,cited_by_count,primary_location")
+    out = []
+    for w in d.get("results", []):
+        loc = (w.get("primary_location") or {}).get("source") or {}
+        out.append({"titre": w.get("title", ""),
+                    "texte": f"({w.get('publication_year', '?')}, "
+                             f"cité {w.get('cited_by_count', 0)}x) — "
+                             f"{loc.get('display_name', 'venue inconnue')}",
+                    "url": w.get("doi") or ""})
+    return out
+
+
+def src_pubmed(req, cfg):
+    """Références biomédicales avec résumés (E-utilities)."""
+    n = cfg.get("limite", 5)
+    d = _get("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
+             f"?db=pubmed&term={urllib.parse.quote(req)}&retmax={n}&retmode=json")
+    ids = d.get("esearchresult", {}).get("idlist", [])
+    if not ids:
+        return []
+    d2 = _get("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi"
+              f"?db=pubmed&id={','.join(ids)}&retmode=json")
+    out = []
+    for pid in ids:
+        doc = d2.get("result", {}).get(pid, {})
+        if not doc:
+            continue
+        out.append({"titre": doc.get("title", ""),
+                    "texte": f"({doc.get('pubdate', '?')}) — "
+                             f"{doc.get('fulljournalname', '')}",
+                    "url": f"https://pubmed.ncbi.nlm.nih.gov/{pid}/"})
+    return out
+
+
+def src_hal(req, cfg):
+    """Archive ouverte française (HAL)."""
+    d = _get("https://api.archives-ouvertes.fr/search/?q="
+             f"{urllib.parse.quote(req)}&wt=json&rows={cfg.get('limite', 5)}"
+             "&fl=title_s,producedDateY_i,uri_s,journalTitle_s")
+    out = []
+    for doc in d.get("response", {}).get("docs", []):
+        titre = doc.get("title_s", [""])[0] if doc.get("title_s") else ""
+        out.append({"titre": titre,
+                    "texte": f"({doc.get('producedDateY_i', '?')}) — "
+                             f"{doc.get('journalTitle_s', [''])[0] if doc.get('journalTitle_s') else 'HAL'}",
+                    "url": doc.get("uri_s", "")})
+    return out
+
+
+CONNECTEURS = {
+    "wikipedia": src_wikipedia,
+    "wikidata": src_wikidata,
+    "openalex": src_openalex,
+    "pubmed": src_pubmed,
+    "hal": src_hal,
+}
+
+
+# ----------------------------------------------------------------------------
+# Orchestration
+# ----------------------------------------------------------------------------
+def chercher(requete, noms=None):
+    """Interroge les sources actives (ou celles listées). Retourne {source: résultats}."""
+    reg = charger_sources()
+    res = {}
+    for nom, cfg in reg["sources"].items():
+        if noms and nom not in noms:
+            continue
+        if not cfg.get("actif", True):
+            continue
+        fn = CONNECTEURS.get(cfg["type"])
+        if fn is None:
+            print(f"  [!] type de source inconnu : {cfg['type']} ({nom})",
+                  file=sys.stderr)
+            continue
+        try:
+            res[nom] = fn(requete, cfg)
+        except Exception as e:
+            res[nom] = []
+            print(f"  [!] {nom} indisponible : {e}", file=sys.stderr)
+    return res
+
+
+def afficher(requete, res):
+    print(f"\n=== PSYCHODATA : « {requete} » ===\n")
+    for source, items in res.items():
+        desc = charger_sources()["sources"][source].get("description", "")
+        print(f"--- {source} — {desc}")
+        if not items:
+            print("    (aucun résultat)")
+        for it in items:
+            print(f"  • {it['titre']}")
+            print(f"      {it['texte']}")
+            if it.get("url"):
+                print(f"      {it['url']}")
+        print()
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Psychodata - moteur de sources ouvertes")
+    ap.add_argument("requete", nargs="?", help="Terme ou concept à rechercher")
+    ap.add_argument("-s", "--sources", default=None,
+                    help="Sources à interroger, séparées par des virgules")
+    ap.add_argument("--json", default=None, help="Sauvegarder les résultats en JSON")
+    ap.add_argument("--lister", action="store_true",
+                    help="Lister les sources du registre")
+    args = ap.parse_args()
+
+    if args.lister:
+        reg = charger_sources()
+        for nom, cfg in reg["sources"].items():
+            etat = "actif" if cfg.get("actif", True) else "INACTIF"
+            print(f"{nom:15s} [{cfg['type']:9s}] {etat:7s} — {cfg.get('description', '')}")
+        return
+
+    if not args.requete:
+        ap.error("donne une requête, ou utilise --lister")
+    noms = set(args.sources.split(",")) if args.sources else None
+    res = chercher(args.requete, noms)
+    afficher(args.requete, res)
+    if args.json:
+        with open(args.json, "w", encoding="utf-8") as f:
+            json.dump({"requete": args.requete, "resultats": res}, f,
+                      ensure_ascii=False, indent=2)
+        print(f"OK : résultats -> {args.json}")
+
+
+if __name__ == "__main__":
+    main()

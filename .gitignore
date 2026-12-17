@@ -1,0 +1,14 @@
+# Données dérivées des cours (copyright) — jamais dans le dépôt public
+cours*.json
+exemple_*.json
+memoire_psychodata.json
+*_fiche.docx
+*.pdf
+apercu_*.png
+fiches/
+
+# Technique
+__pycache__/
+*.pyc
+debug_*.txt
+WebParserDump.txt

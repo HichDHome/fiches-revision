@@ -1,0 +1,281 @@
+# -*- coding: utf-8 -*-
+"""
+Mémoire de Psychodata : apprentissage persistant entre les fiches.
+
+Chaque fiche générée enrichit `memoire_psychodata.json` :
+    - glossaire   : termes définis, cumulés et dédupliqués d'une fiche à l'autre
+                    (une même définition retrouvée = fiabilité accrue)
+    - auteurs     : auteurs cités dans les fiches
+    - densites    : historique (nb de caractères -> police -> pages obtenues)
+                    pour SUGGÉRER la bonne taille de police dès la prochaine fiche
+    - journal     : historique des générations
+
+Usage :
+    python memoire.py --enregistrer ma_fiche.json --police 6.0
+    python memoire.py --stats
+    python memoire.py --glossaire            # tout le glossaire
+    python memoire.py --glossaire "dopamine" # une entrée
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from datetime import date
+
+FICHIER_MEMOIRE = "memoire_psychodata.json"
+DOSSIER_RAINMETER = os.path.expanduser(
+    "~").replace("\\", "/") + "/Documents/Rainmeter/Skins/Psychodata/@Resources"
+
+
+
+def charger():
+    if os.path.exists(FICHIER_MEMOIRE):
+        with open(FICHIER_MEMOIRE, encoding="utf-8") as f:
+            return json.load(f)
+    return {"version": 1, "glossaire": {}, "auteurs": {},
+            "densites": [], "journal": []}
+
+
+def sauvegarder(m):
+    with open(FICHIER_MEMOIRE, "w", encoding="utf-8") as f:
+        json.dump(m, f, ensure_ascii=False, indent=2)
+
+
+def exporter_rainmeter(dossier=None):
+    """Exporte les stats du glossaire pour le skin Rainmeter Psychodata."""
+    m = charger()
+    cible = dossier or DOSSIER_RAINMETER
+    try:
+        os.makedirs(cible, exist_ok=True)
+    except OSError:
+        return
+    conf = sum(1 for t in m["glossaire"].values()
+               if t.get("occurrences", 1) > 1)
+    lignes = [
+        f"Fiches={len(m['journal'])}",
+        f"Termes={len(m['glossaire'])}",
+        f"Confirmes={conf}",
+        f"Auteurs={len(m['auteurs'])}",
+    ]
+    top = sorted(m["glossaire"].values(),
+                 key=lambda e: -e.get("occurrences", 1))[:8]
+    for i, e in enumerate(top, 1):
+        d = e["definition"][:64] + ("..." if len(e["definition"]) > 64 else "")
+        lignes.append(f"Gloss{i}={e['terme']} - {d}")
+    for i in range(len(top) + 1, 9):
+        lignes.append(f"Gloss{i}=")
+    chemin = os.path.join(cible, "Stats.inc")
+    with open(chemin, "w", encoding="utf-16") as f:
+        f.write("[Variables]\n" + "\n".join(lignes) + "\n")
+
+
+def rafraichir_rainmeter():
+    """Rafraichit le skin Rainmeter (sans erreur s'il n'est pas charge)."""
+    exe = os.path.expandvars(r"%ProgramW6432%\Rainmeter\Rainmeter.exe")
+    if os.path.exists(exe):
+        try:
+            subprocess.run([exe, "!Refresh", "Psychodata"], timeout=10,
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+        except Exception:
+            pass
+
+
+def densite_fiche(data):
+    """Nombre de caractères de contenu (proxy de la densité)."""
+    n = 0
+    for cote in ("recto", "verso"):
+        for s in data.get(cote, []):
+            n += len(json.dumps(s, ensure_ascii=False))
+    return n
+
+
+# ----------------------------------------------------------------------------
+# Extraction de connaissances depuis une fiche
+# ----------------------------------------------------------------------------
+def extraire_connaissances(data):
+    """Retourne (termes, auteurs) extraits des sections de la fiche."""
+    termes, auteurs = [], []
+    for cote in ("recto", "verso"):
+        for s in data.get(cote, []):
+            if s.get("type") == "table":
+                cols = [c.lower() for c in s.get("colonnes", [])]
+                for ligne in s.get("lignes", []):
+                    # tableau type Terme/Définition
+                    if len(ligne) == 2 and (not cols or
+                                            "terme" in cols[0] or
+                                            "definition" in cols[1]):
+                        if 0 < len(ligne[0]) <= 60:
+                            termes.append((ligne[0], ligne[1]))
+                    # tableau type Auteur/Contribution
+                    if len(ligne) >= 2 and (not cols or "auteur" in cols[0]):
+                        auteurs.append((ligne[0], ligne[1]))
+            elif s.get("type") == "liste":
+                for it in s.get("items", []):
+                    if isinstance(it, dict):
+                        termes.append((it["terme"], it["detail"]))
+    return termes, auteurs
+
+
+def enregistrer_fiche(data, nom_fichier, police=None, pages=2):
+    """Enregistre une fiche dans la mémoire. Retourne les infos apprises."""
+    m = charger()
+    appris = {"nouveaux_termes": 0, "termes_confirmes": 0,
+              "conflits": []}
+
+    termes, auteurs = extraire_connaissances(data)
+    for terme, definition in termes:
+        cle = terme.strip().lower()
+        if not cle:
+            continue
+        fiche_nom = os.path.basename(nom_fichier)
+        if cle in m["glossaire"]:
+            entree = m["glossaire"][cle]
+            entree["occurrences"] += 1
+            if fiche_nom not in entree.get("fiches", []):
+                entree.setdefault("fiches", []).append(fiche_nom)
+            if definition.strip() != entree["definition"].strip():
+                entree["variantes"] = list(set(
+                    entree.get("variantes", []) + [definition.strip()]))[:3]
+                appris["conflits"].append(terme)
+            else:
+                appris["termes_confirmes"] += 1
+        else:
+            m["glossaire"][cle] = {
+                "terme": terme.strip(),
+                "definition": definition.strip(),
+                "fiches": [os.path.basename(nom_fichier)],
+                "occurrences": 1,
+                "maj": date.today().isoformat(),
+            }
+            appris["nouveaux_termes"] += 1
+
+    for auteur, contribution in auteurs:
+        cle = auteur.strip().lower()
+        if cle:
+            m["auteurs"][cle] = {
+                "nom": auteur.strip(),
+                "contribution": contribution,
+                "maj": date.today().isoformat(),
+            }
+
+    m["densites"].append({
+        "fichier": os.path.basename(nom_fichier),
+        "densite": densite_fiche(data),
+        "police": police,
+        "pages": pages,
+        "date": date.today().isoformat(),
+    })
+    m["journal"].append({
+        "fichier": os.path.basename(nom_fichier),
+        "sections": len(data.get("recto", [])) + len(data.get("verso", [])),
+        "police": police,
+        "date": date.today().isoformat(),
+    })
+
+    sauvegarder(m)
+    # Mise a jour du panneau Rainmeter si present
+    try:
+        exporter_rainmeter()
+        rafraichir_rainmeter()
+    except Exception:
+        pass
+    return appris
+
+
+def suggere_police(data):
+    """Suggère une police d'après la fiche la plus proche en densité.
+
+    Seule une fiche qui a tenu sur 2 pages peut servir de référence.
+    Au-delà de 25 % d'écart de densité, on renvoie None (trop différent).
+    """
+    m = charger()
+    if not m["densites"]:
+        return None
+    dens = densite_fiche(data)
+    candidats = [d for d in m["densites"]
+                 if d["police"] and d.get("pages", 2) == 2]
+    if not candidats:
+        return None
+    meilleur = min(candidats,
+                   key=lambda d: abs(d["densite"] - dens) / max(dens, 1))
+    ecart = abs(meilleur["densite"] - dens) / max(dens, 1)
+    if ecart > 0.25:
+        return None
+    return meilleur["police"]
+
+
+def verifier_coherence(data):
+    """Signale les termes déjà connus dont la définition diffère."""
+    m = charger()
+    alertes = []
+    termes, _ = extraire_connaissances(data)
+    for terme, definition in termes:
+        cle = terme.strip().lower()
+        if cle in m["glossaire"] and \
+           definition.strip() != m["glossaire"][cle]["definition"].strip():
+            alertes.append((terme, m["glossaire"][cle]["definition"]))
+    return alertes
+
+
+# ----------------------------------------------------------------------------
+# CLI
+# ----------------------------------------------------------------------------
+def main():
+    ap = argparse.ArgumentParser(description="Mémoire de Psychodata")
+    ap.add_argument("--enregistrer", metavar="FICHE.json")
+    ap.add_argument("--police", type=float, default=None)
+    ap.add_argument("--pages", type=int, default=2)
+    ap.add_argument("--stats", action="store_true")
+    ap.add_argument("--glossaire", nargs="?", const="__all__", default=None)
+    args = ap.parse_args()
+
+    if args.enregistrer:
+        with open(args.enregistrer, encoding="utf-8") as f:
+            data = json.load(f)
+        appris = enregistrer_fiche(data, args.enregistrer, args.police,
+                                   args.pages)
+        print(f"OK : fiche enregistrée dans la mémoire")
+        print(f"    nouveaux termes    : {appris['nouveaux_termes']}")
+        print(f"    termes confirmés   : {appris['termes_confirmes']}")
+        if appris["conflits"]:
+            print(f"    définitions divergentes : {', '.join(appris['conflits'])}")
+        sug = suggere_police(data)
+        if sug:
+            print(f"    police suggérée pour une fiche de cette densité : {sug}")
+        return
+
+    if args.stats:
+        m = charger()
+        print("=== MÉMOIRE PSYCHODATA ===")
+        print(f"fiches enregistrées : {len(m['journal'])}")
+        print(f"termes au glossaire : {len(m['glossaire'])}")
+        print(f"auteurs connus      : {len(m['auteurs'])}")
+        conf = sum(1 for t in m["glossaire"].values()
+                   if t.get("occurrences", 1) > 1)
+        print(f"termes confirmés 2x+: {conf}")
+        print("historique :")
+        for j in m["journal"][-8:]:
+            print(f"  {j['date']}  {j['fichier']}  "
+                  f"(police {j.get('police')}, {j['sections']} sections)")
+        return
+
+    if args.glossaire:
+        m = charger()
+        if args.glossaire == "__all__":
+            for cle in sorted(m["glossaire"]):
+                e = m["glossaire"][cle]
+                print(f"{e['terme']:35s} {e['definition'][:80]}"
+                      f"{'  [+' + str(e['occurrences'] - 1) + 'x confirmé]' if e['occurrences'] > 1 else ''}")
+        else:
+            e = m["glossaire"].get(args.glossaire.lower())
+            print(json.dumps(e, ensure_ascii=False, indent=2) if e
+                  else f"terme inconnu : {args.glossaire}")
+        return
+
+    ap.print_help()
+
+
+if __name__ == "__main__":
+    main()
