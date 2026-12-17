@@ -16,6 +16,7 @@ Lancement :
 
 import json
 import os
+import re
 import sys
 import threading
 import traceback
@@ -400,6 +401,15 @@ class PsychodataApp(tk.Tk):
                                                            padx=(10, 4))
         ttk.Button(r_opt, text="Voir / enregistrer le texte",
                    command=self._sauver_texte).pack(side="left")
+        r_wiki = ttk.Frame(pdf); r_wiki.pack(fill="x", pady=2)
+        self.btn_wiki = ttk.Button(
+            r_wiki, text="Compléter depuis Wikipédia (cases vides ou vagues)",
+            command=self._completer_wikipedia)
+        self.btn_wiki.pack(side="left")
+        ttk.Label(r_wiki, foreground="#555",
+                  text="— remplit Définitions, Objet des théories et "
+                       "Apport des auteurs/courants (connexion requise)"
+                  ).pack(side="left", padx=6)
 
         # ---- en-tête de fiche
         ent = ttk.LabelFrame(onglet, text="En-tête de la fiche", padding=6)
@@ -1163,6 +1173,146 @@ class PsychodataApp(tk.Tk):
                         "déjà ouvert (dans Word ?). Fermez-le, puis "
                         "relancez la génération.") from None
                 essai = os.path.join(dossier, f"{base} ({n}).docx")
+
+    # ------------------------------------------- complétion Wikipédia
+    def _completer_wikipedia(self):
+        """Remplit les cases vides/trop vagues des tables de la fiche
+        (Définitions, Objet des théories, Apport des auteurs/courants)
+        avec le résumé Wikipédia de chaque terme (thread + progression)."""
+        if not (self.data.get("recto") or self.data.get("verso")):
+            messagebox.showinfo("Fiche vide",
+                                "Rien à compléter : la fiche est vide.")
+            return
+        self.btn_wiki.configure(state="disabled")
+        self.btn_generer.configure(state="disabled")
+        self.statut.set("Complétion Wikipédia…")
+        self.demarrer_progression()
+
+        def progression(msg):
+            self.after(0, lambda: self.statut.set(msg))
+
+        def apres(res, erreur):
+            self.arreter_progression()
+            self.btn_wiki.configure(state="normal")
+            self.btn_generer.configure(state="normal")
+            if erreur:
+                messagebox.showerror("Erreur Wikipédia", erreur)
+                self.statut.set("Échec de la complétion.")
+                return
+            completes, introuvables = res
+            self._maj_arbre_sections()
+            self.statut.set(f"Wikipédia : {completes} entrées complétées, "
+                            f"{len(introuvables)} introuvables.")
+            self.journal_fiche.set(
+                f"Wikipédia : {completes} entrées complétées."
+                + (" Introuvables : " + ", ".join(introuvables[:8])
+                   + ("…" if len(introuvables) > 8 else "") + "."
+                   if introuvables else ""))
+
+        lancer_dans_thread(
+            lambda: self._completer_travail(progression), apres)
+
+    @staticmethod
+    def _case_a_completer(cellule):
+        """Case vide, trop courte ou visiblement tronquée."""
+        c = (cellule or "").strip()
+        if len(c) < 30:
+            return True
+        # phrase coupée : se termine par une préposition/conjonction
+        return bool(re.search(r"\S+\s+(?:à|aux|a|de|du|des|la|le|les|"
+                              r"l'|d'|en|sur|pour|par|et|chez|dans|ou)$",
+                              c, re.IGNORECASE))
+
+    def _completer_travail(self, progression=None):
+        import time
+        import urllib.error
+        import apprendre_wiki
+
+        def phrase(extrait, limite=220):
+            """1-2 premières phrases, propre et tronquée net."""
+            t = " ".join((extrait or "").split())
+            if t.startswith("Pour les articles homonymes"):
+                t = ""
+            if not t:
+                return ""
+            parties = re.split(r"(?<=\.)\s+", t)
+            out = ""
+            for p in parties:
+                if len(out) + len(p) + 1 > limite and out:
+                    break
+                out = (out + " " + p).strip()
+            if len(out) < limite and len(out) < len(t):
+                pass
+            return out
+
+        cibles = []          # (section, index_ligne, index_colonne, terme)
+        for face in ("recto", "verso"):
+            for s in self.data.get(face, []):
+                if s.get("type") != "table":
+                    continue
+                if s.get("titre") == "Schéma — étapes":
+                    continue          # placeholder du modèle, pas un cours
+                for i, ligne in enumerate(s.get("lignes", [])):
+                    if not ligne:
+                        continue
+                    terme = (ligne[0] or "").strip()
+                    if not terme:
+                        continue
+                    for j in range(1, len(ligne)):
+                        if self._case_a_completer(ligne[j]):
+                            cibles.append((s, i, j, terme))
+        total, completes, introuvables = len(cibles), 0, []
+
+        def interroger(recherche):
+            """resume_wikipedia avec 3 essais (Wikipédia renvoie 429 si
+            les appels sont rapprochés)."""
+            import urllib.error
+            pause = 4.0
+            for essai in range(3):
+                try:
+                    return apprendre_wiki.resume_wikipedia(recherche)
+                except urllib.error.HTTPError as e:
+                    if e.code != 429 or essai == 2:
+                        raise
+                    time.sleep(pause)
+                    pause *= 2
+            raise RuntimeError("inaccessible")
+
+        ue = self.data.get("ue", "Général")
+        for k, (s, i, j, terme) in enumerate(cibles, 1):
+            if progression:
+                progression(f"Wikipédia {k}/{total} : {terme}…")
+            # dates « William James (1842-1910) » et majuscule initiale
+            recherche = re.sub(r"\s*\(\s*\d{4}\s*(?:-\s*\d{4})?\s*\)\s*$",
+                               " ", terme).strip()
+            if not recherche[0].isupper():
+                recherche = recherche[0].upper() + recherche[1:]
+            try:
+                _titre, extrait = interroger(recherche)
+                texte = phrase(extrait)
+                # page d'homonymie (« nom de famille », « peut désigner ») :
+                # ne pas remplir avec du contenu hors sujet
+                debut = texte[:90].lower()
+                if ("nom de famille" in debut or "peut désigner" in debut
+                        or "homonymie" in debut
+                        or "notamment porté par" in debut):
+                    raise ValueError("homonymie")
+                if not texte:
+                    raise ValueError("résumé vide")
+            except Exception:
+                introuvables.append(terme)
+                time.sleep(1.0)          # évite le 429 de Wikipédia
+                continue
+            s["lignes"][i][j] = texte
+            completes += 1
+            # apprentissage : la définition enrichit aussi le glossaire
+            try:
+                import memoire
+                memoire.injecter_ressource(ue, "definition", terme, texte)
+            except Exception:
+                pass
+            time.sleep(1.2)              # évite le 429 de Wikipédia
+        return completes, introuvables
 
     # ---------------------------------------------------------- Actions 2
     def _choisir_pdf(self):

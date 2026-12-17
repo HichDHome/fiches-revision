@@ -66,6 +66,11 @@ RE_DEFINITION_EST = re.compile(
 # titres de CM / pages, à exclure des définitions
 RE_TITRE_CM = re.compile(r"^(?:cm|cours|chapitre|partie|seance|séance)\s*"
                          r"[\d¹²³°#]?", re.IGNORECASE)
+# pseudo-termes génériques des diapositives (« Individu 1 », « Exemple »…)
+RE_TERME_CREUX = re.compile(
+    r"^(?:individus?|patients?|participants?|sujets?|exemples?|objectifs?|"
+    r"cas|gens|personnes|remarques?|notes?|questions?|reponses?|réponses?)"
+    r"\s*(?:n[o°]?\s*)?\d*\s*$", re.IGNORECASE)
 # n° de CM / séance / chapitre (texte ou nom de fichier)
 RE_NUM_CM = re.compile(
     r"\b(?:cm|cours|s[ée]ance|chapitre|chap)\s*(?:n[o°]?\s*)?(\d{1,2})"
@@ -231,7 +236,8 @@ def analyser(texte, auteurs_supplementaires=()):
         d = re.sub(r"\s+", " ", m.group("def").strip())
         # filtre les faux positifs (titre de page, ligne de tableau)
         if (2 <= len(terme) <= 60 and len(d) >= 15
-                and not RE_TITRE_CM.match(terme)):
+                and not RE_TITRE_CM.match(terme)
+                and not RE_TERME_CREUX.match(terme)):
             definitions.append((terme, d))
 
     for m in RE_NOTION.finditer(texte):
