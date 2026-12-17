@@ -1110,7 +1110,15 @@ class PsychodataApp(tk.Tk):
         def apres(res, erreur):
             self.btn_generer.config(state="normal")
             if erreur:
-                messagebox.showerror("Erreur de génération", erreur)
+                if "PermissionError" in erreur:
+                    messagebox.showerror(
+                        "Fichier verrouillé",
+                        "Le fichier .docx est déjà ouvert (dans Word ?).\n"
+                        "Fermez-le, puis relancez la génération.\n\n"
+                        "Astuce : une copie « (2) » est proposée "
+                        "automatiquement quand c'est possible.")
+                else:
+                    messagebox.showerror("Erreur de génération", erreur)
                 self.statut.set("Échec de la génération.")
                 return
             sortie, messages = res
@@ -1138,10 +1146,23 @@ class PsychodataApp(tk.Tk):
         # capter les messages de la mémoire (suggestion, termes appris)
         import io
         from contextlib import redirect_stdout
-        buf = io.StringIO()
-        with redirect_stdout(buf):
-            generateur_docx.generate(data, sortie, police)
-        return sortie, buf.getvalue().strip()
+        # si le .docx est ouvert dans Word (PermissionError), on réessaie
+        # sous un nom alternatif « ma_fiche (2).docx » plutôt que d'échouer
+        essai, n = sortie, 1
+        while True:
+            buf = io.StringIO()
+            try:
+                with redirect_stdout(buf):
+                    generateur_docx.generate(data, essai, police)
+                return essai, buf.getvalue().strip()
+            except PermissionError:
+                n += 1
+                if n > 10:
+                    raise PermissionError(
+                        f"Impossible d'enregistrer : « {base}.docx » est "
+                        "déjà ouvert (dans Word ?). Fermez-le, puis "
+                        "relancez la génération.") from None
+                essai = os.path.join(dossier, f"{base} ({n}).docx")
 
     # ---------------------------------------------------------- Actions 2
     def _choisir_pdf(self):
