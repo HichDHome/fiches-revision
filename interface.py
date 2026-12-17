@@ -120,6 +120,170 @@ def ocr_pymupdf(doc, progression=None, dpi=200):
 # ----------------------------------------------------------------------------
 # Application
 # ----------------------------------------------------------------------------
+
+
+class SectionDialog(tk.Toplevel):
+    """Éditeur visuel d'une section de fiche (ajout ou modification)."""
+
+    TYPES = ("liste", "table", "texte", "attention")
+
+    def __init__(self, parent, sec=None):
+        super().__init__(parent)
+        self.title("Éditer la section" if sec else "Nouvelle section")
+        self.transient(parent)
+        self.grab_set()
+        self.resizable(False, False)
+        self.resultat = None
+
+        frm = ttk.Frame(self, padding=10)
+        frm.pack(fill="both", expand=True)
+
+        # face + type + numero
+        r0 = ttk.Frame(frm); r0.pack(fill="x", pady=2)
+        self.face_var = tk.StringVar(value="recto")
+        ttk.Label(r0, text="Face :").pack(side="left")
+        self.face_combo = ttk.Combobox(r0, textvariable=self.face_var,
+                                       values=("recto", "verso"), width=8,
+                                       state="readonly" if sec else "normal")
+        self.face_combo.pack(side="left", padx=(2, 12))
+        self.type_var = tk.StringVar(
+            value=(sec.get("type", "liste") if sec else "liste"))
+        ttk.Label(r0, text="Type :").pack(side="left")
+        cb = ttk.Combobox(r0, textvariable=self.type_var, values=self.TYPES,
+                          width=10, state="readonly")
+        cb.pack(side="left", padx=2)
+        cb.bind("<<ComboboxSelected>>", lambda e: self._construire_champs())
+        ttk.Label(r0, text="N° :").pack(side="left", padx=(12, 2))
+        self.num_var = tk.StringVar(
+            value=str(sec.get("numero", "?")) if sec else "?")
+        self.num_entry = ttk.Entry(r0, textvariable=self.num_var, width=4)
+        self.num_entry.pack(side="left")
+
+        # titre / sous-titre
+        r1 = ttk.Frame(frm); r1.pack(fill="x", pady=2)
+        ttk.Label(r1, text="Titre :", width=10).pack(side="left")
+        self.titre_var = tk.StringVar(value=sec.get("titre", "") if sec else "")
+        ttk.Entry(r1, textvariable=self.titre_var, width=52).pack(
+            side="left", fill="x", expand=True)
+        r2 = ttk.Frame(frm); r2.pack(fill="x", pady=2)
+        ttk.Label(r2, text="Sous-titre :", width=10).pack(side="left")
+        self.sous_var = tk.StringVar(
+            value=sec.get("sous_titre", "") if sec else "")
+        ttk.Entry(r2, textvariable=self.sous_var, width=52).pack(
+            side="left", fill="x", expand=True)
+
+        # aide contextuelle
+        self.aide = tk.StringVar()
+        ttk.Label(frm, textvariable=self.aide, foreground="#555",
+                  justify="left").pack(anchor="w", pady=(6, 0))
+
+        # zone multi-lignes
+        self.zone = scrolledtext.ScrolledText(frm, width=64, height=10,
+                                              wrap="word",
+                                              font=("Segoe UI", 10))
+        self.zone.pack(fill="both", expand=True, pady=4)
+
+        # boutons
+        r3 = ttk.Frame(frm); r3.pack(fill="x", pady=(6, 0))
+        ttk.Button(r3, text="Annuler",
+                   command=self.destroy).pack(side="right")
+        ttk.Button(r3, text="Valider", command=self._valider).pack(
+            side="right", padx=6)
+
+        self._sec_orig = sec
+        self._construire_champs()
+        if sec:
+            self._remplir_zone(sec)
+
+    AIDES = {
+        "liste": "Une entrée par ligne. Format « Terme : précision » "
+                 "(le terme sera en gras), ou ligne simple pour une puce.",
+        "table": "1re ligne : les colonnes, séparées par |.\n"
+                 "Puis une ligne par enregistrement : cellule | cellule.",
+        "texte": "Un paragraphe par bloc (une ligne vide entre deux).",
+        "attention": "Le texte de mise en garde (affiché en italique sous "
+                     "« Attention particulière »).",
+    }
+
+    def _construire_champs(self):
+        t = self.type_var.get()
+        self.aide.set(self.AIDES[t])
+        visible = t != "attention"
+        self.titre_var.set(self.titre_var.get() if visible else "")
+        self.zone.delete("1.0", "end")
+
+    def _remplir_zone(self, sec):
+        t = sec.get("type", "liste")
+        if t == "liste":
+            lignes = []
+            for it in sec.get("items", []):
+                if isinstance(it, dict):
+                    lignes.append("%s : %s" % (it.get("terme", ""),
+                                               it.get("detail", "")))
+                else:
+                    lignes.append(str(it))
+            self.zone.insert("1.0", "\n".join(lignes))
+        elif t == "table":
+            lignes = [" | ".join(sec.get("colonnes", []))]
+            for row in sec.get("lignes", []):
+                lignes.append(" | ".join(str(c) for c in row))
+            self.zone.insert("1.0", "\n".join(lignes))
+        elif t == "texte":
+            self.zone.insert("1.0", "\n\n".join(sec.get("paragraphes", [])))
+        elif t == "attention":
+            self.zone.insert("1.0", sec.get("texte", ""))
+
+    def _valider(self):
+        t = self.type_var.get()
+        sec = {"type": t}
+        try:
+            sec["numero"] = int(self.num_var.get())
+        except ValueError:
+            sec["numero"] = 0
+        if t != "attention":
+            titre = self.titre_var.get().strip()
+            if not titre:
+                messagebox.showwarning("Titre manquant",
+                                       "Donne un titre à la section.")
+                return
+            sec["titre"] = titre
+        sous = self.sous_var.get().strip()
+        if sous:
+            sec["sous_titre"] = sous
+        contenu = self.zone.get("1.0", "end").strip()
+
+        if t == "liste":
+            items = []
+            for ligne in contenu.split("\n"):
+                ligne = ligne.strip()
+                if not ligne:
+                    continue
+                if " : " in ligne:
+                    terme, detail = ligne.split(" : ", 1)
+                    items.append({"terme": terme.strip(),
+                                  "detail": detail.strip()})
+                else:
+                    items.append(ligne)
+            sec["items"] = items
+        elif t == "table":
+            lignes = [l for l in contenu.split("\n") if l.strip()]
+            if not lignes:
+                messagebox.showwarning("Tableau vide",
+                                       "Indique au moins les colonnes.")
+                return
+            sec["colonnes"] = [c.strip() for c in lignes[0].split("|")]
+            sec["lignes"] = [[c.strip() for c in l.split("|")]
+                             for l in lignes[1:]]
+        elif t == "texte":
+            sec["paragraphes"] = [p.strip() for p in contenu.split("\n\n")
+                                  if p.strip()]
+        elif t == "attention":
+            sec["texte"] = contenu
+            sec.pop("numero", None)
+        self.resultat = sec
+        self.destroy()
+
+
 class PsychodataApp(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -128,6 +292,7 @@ class PsychodataApp(tk.Tk):
         self.minsize(860, 600)
 
         self.chemin_json = None
+        self.data = json.loads(MODELE_JSON)
         self._construire_ui()
 
     # ------------------------------------------------------------------ UI
@@ -135,16 +300,19 @@ class PsychodataApp(tk.Tk):
         self.notebook = ttk.Notebook(self)
         self.notebook.pack(fill="both", expand=True)
 
-        self._onglet_fiche()
-        self._onglet_pdf()
-        self._onglet_psychodata()
-        self._onglet_memoire()
-        self._onglet_editeur()
-
         self.statut = tk.StringVar(value="Prêt.")
         barre = ttk.Label(self, textvariable=self.statut, relief="sunken",
                           anchor="w", padding=(6, 3))
         barre.pack(fill="x", side="bottom")
+
+        self._onglet_assistant()
+        self._onglet_pdf()
+        self._onglet_psychodata()
+        self._onglet_memoire()
+        self._onglet_editeur()
+        self._onglet_json()
+        self.notebook.bind("<<NotebookTabChanged>>", self._sync_onglets)
+        self._remplir_formulaire()
 
     def _zone_texte(self, parent, hauteur=18):
         zone = scrolledtext.ScrolledText(parent, wrap="word", height=hauteur,
@@ -153,28 +321,92 @@ class PsychodataApp(tk.Tk):
         return zone
 
     # ------------------------------------------------------------- Onglet 1
-    def _onglet_fiche(self):
+    def _onglet_assistant(self):
+        """Assistant visuel : la fiche se construit au formulaire, sans JSON."""
         onglet = ttk.Frame(self.notebook, padding=8)
         self.notebook.add(onglet, text="  Fiche  ")
 
-        haut = ttk.Frame(onglet)
-        haut.pack(fill="x")
-        ttk.Button(haut, text="Charger un JSON…",
-                   command=self._charger_json).pack(side="left")
-        ttk.Button(haut, text="Enregistrer le JSON",
-                   command=self._sauver_json).pack(side="left", padx=4)
-        ttk.Button(haut, text="Nouveau (modèle)",
-                   command=self._nouveau_modele).pack(side="left")
+        # ---- en-tête de fiche
+        ent = ttk.LabelFrame(onglet, text="En-tête de la fiche", padding=6)
+        ent.pack(fill="x")
+        r1 = ttk.Frame(ent); r1.pack(fill="x", pady=2)
+        ttk.Label(r1, text="Titre :", width=14).pack(side="left")
+        self.f_titre = tk.StringVar()
+        ttk.Entry(r1, textvariable=self.f_titre).pack(
+            side="left", fill="x", expand=True)
+        r2 = ttk.Frame(ent); r2.pack(fill="x", pady=2)
+        ttk.Label(r2, text="Sous-titre :", width=14).pack(side="left")
+        self.f_sous_titre = tk.StringVar()
+        ttk.Entry(r2, textvariable=self.f_sous_titre).pack(
+            side="left", fill="x", expand=True)
+        r3 = ttk.Frame(ent); r3.pack(fill="x", pady=2)
+        ttk.Label(r3, text="UE :", width=14).pack(side="left")
+        self.f_ue = tk.StringVar()
+        self.f_ue_combo = ttk.Combobox(r3, textvariable=self.f_ue, width=28,
+                                       postcommand=self._maj_ues_assistant)
+        self.f_ue_combo.pack(side="left")
+        ttk.Label(r3, foreground="#555",
+                  text="(classe automatiquement les connaissances de la "
+                       "fiche dans cette UE)").pack(side="left", padx=6)
 
-        ttk.Label(onglet, text="Contenu de la fiche (JSON, éditable) :"
-                  ).pack(anchor="w", pady=(8, 2))
-        self.json_zone = self._zone_texte(onglet)
-        self.json_zone.insert("1.0", MODELE_JSON)
+        # ---- méta
+        met = ttk.LabelFrame(onglet, text="Repères (méta)", padding=6)
+        met.pack(fill="x", pady=4)
+        self.f_meta_lignes = []
+        for i in range(3):
+            r = ttk.Frame(met); r.pack(fill="x", pady=1)
+            cle = tk.StringVar()
+            val = tk.StringVar()
+            ttk.Entry(r, textvariable=cle, width=20).pack(side="left")
+            ttk.Label(r, text=":").pack(side="left", padx=2)
+            ttk.Entry(r, textvariable=val).pack(
+                side="left", fill="x", expand=True)
+            self.f_meta_lignes.append((cle, val))
 
+        # ---- sections
+        sec = ttk.LabelFrame(
+            onglet, text="Sections (double-clic pour éditer)", padding=6)
+        sec.pack(fill="both", expand=True, pady=4)
+        cadre = ttk.Frame(sec); cadre.pack(fill="both", expand=True)
+        cols = ("face", "num", "type", "titre")
+        self.arbre_sections = ttk.Treeview(cadre, columns=cols,
+                                           show="headings", height=9)
+        for col, titre, largeur in (("face", "Face", 55),
+                                    ("num", "N°", 30),
+                                    ("type", "Type", 80),
+                                    ("titre", "Titre", 430)):
+            self.arbre_sections.heading(col, text=titre)
+            self.arbre_sections.column(col, width=largeur,
+                                       anchor="center" if col in ("face",
+                                                                  "num",
+                                                                  "type")
+                                       else "w")
+        self.arbre_sections.pack(side="left", fill="both", expand=True)
+        self.arbre_sections.bind("<Double-1>",
+                                 lambda e: self._editer_section_dialog())
+        asc = ttk.Scrollbar(cadre, orient="vertical",
+                            command=self.arbre_sections.yview)
+        self.arbre_sections.configure(yscrollcommand=asc.set)
+        asc.pack(side="left", fill="y")
+
+        barre_sec = ttk.Frame(sec)
+        barre_sec.pack(fill="x", pady=(4, 0))
+        for texte, cmd in (
+                ("Ajouter une section…",
+                 lambda: self._editer_section_dialog()),
+                ("Éditer", self._editer_section_dialog),
+                ("Supprimer", self._supprimer_section),
+                ("▲", lambda: self._bouger_section(-1)),
+                ("▼", lambda: self._bouger_section(1))):
+            ttk.Button(barre_sec, text=texte, command=cmd
+                       ).pack(side="left", padx=(0, 4))
+
+        # ---- génération
         bas = ttk.Frame(onglet)
-        bas.pack(fill="x", pady=8)
+        bas.pack(fill="x", pady=6)
         ttk.Label(bas, text="Police :").pack(side="left")
-        self.police_var = tk.StringVar(value="(auto — suggérée par la mémoire)")
+        self.police_var = tk.StringVar(
+            value="(auto — suggérée par la mémoire)")
         ttk.Combobox(bas, textvariable=self.police_var, width=30,
                      values=["(auto — suggérée par la mémoire)",
                              "6.0", "6.5", "7.0", "7.5"],
@@ -182,13 +414,154 @@ class PsychodataApp(tk.Tk):
         self.btn_generer = ttk.Button(bas, text="Générer la fiche .docx",
                                       command=self._generer)
         self.btn_generer.pack(side="left", padx=8)
+        ttk.Button(bas, text="Enregistrer le JSON",
+                   command=self._sauver_json).pack(side="left")
+        ttk.Button(bas, text="Nouvelle fiche (vierge)",
+                   command=self._nouveau_modele).pack(side="left", padx=4)
         ttk.Button(bas, text="Ouvrir le dossier de sortie",
                    command=lambda: os.startfile(
-                       parametres.dossier_fiches())).pack(side="left")
-
+                       parametres.dossier_fiches())).pack(side="left",
+                                                          padx=4)
         self.journal_fiche = tk.StringVar(value="")
         ttk.Label(onglet, textvariable=self.journal_fiche, foreground="#555"
                   ).pack(anchor="w")
+
+    def _maj_ues_assistant(self):
+        try:
+            import parametres
+            self.f_ue_combo["values"] = parametres.ues()
+        except Exception:
+            self.f_ue_combo["values"] = ["Général"]
+
+    # ---------------------------------------------- synchronisation données
+    def _remplir_formulaire(self):
+        d = self.data
+        self.f_titre.set(d.get("titre", ""))
+        self.f_sous_titre.set(d.get("sous_titre", ""))
+        self.f_ue.set(d.get("ue", "Général"))
+        self._maj_ues_assistant()
+        meta = list(d.get("meta", {}).items()) + [("", "")] * \
+            max(0, 3 - len(d.get("meta", {})))
+        for i, (cle, val) in enumerate(self.f_meta_lignes):
+            if i < len(meta):
+                cle.set(meta[i][0]); val.set(meta[i][1])
+            else:
+                cle.set(""); val.set("")
+        self._maj_arbre_sections()
+
+    def _formulaire_vers_data(self):
+        meta = {}
+        for cle, val in self.f_meta_lignes:
+            if cle.get().strip():
+                meta[cle.get().strip()] = val.get().strip()
+        self.data["titre"] = self.f_titre.get().strip()
+        self.data["sous_titre"] = self.f_sous_titre.get().strip()
+        self.data["ue"] = self.f_ue.get().strip() or "Général"
+        if meta:
+            self.data["meta"] = meta
+        elif "meta" in self.data:
+            del self.data["meta"]
+
+    def _maj_arbre_sections(self):
+        for i in self.arbre_sections.get_children():
+            self.arbre_sections.delete(i)
+        for face in ("recto", "verso"):
+            for idx, s in enumerate(self.data.get(face, [])):
+                self.arbre_sections.insert("", "end", iid="%s:%d" % (face, idx),
+                                           values=(
+                    face, s.get("numero", "?"), s.get("type", "liste"),
+                    s.get("titre") or ("Attention particulière"
+                                       if s.get("type") == "attention"
+                                       else "")))
+
+    def _editer_section_dialog(self):
+        sel = self.arbre_sections.selection()
+        if sel:
+            face, idx = sel[0].split(":")
+            idx = int(idx)
+            sec = self.data[face][idx]
+        else:
+            face, idx, sec = None, None, None
+        dial = SectionDialog(self, sec)
+        self.wait_window(dial)
+        if dial.resultat is None:
+            return
+        nouvelle = dial.resultat
+        if face is None:
+            cible = dial.face_var.get() or "recto"
+            self.data.setdefault(cible, []).append(nouvelle)
+        else:
+            self.data[face][idx] = nouvelle
+        self._maj_arbre_sections()
+        self.statut.set("Section enregistrée.")
+
+    def _supprimer_section(self):
+        sel = self.arbre_sections.selection()
+        if not sel:
+            messagebox.showinfo("Aucune sélection",
+                                "Sélectionne une section du tableau.")
+            return
+        face, idx = sel[0].split(":")
+        if messagebox.askyesno(
+                "Supprimer",
+                "Supprimer la section %s n°%s ?" % (
+                    face, self.arbre_sections.item(sel[0])["values"][1])):
+            del self.data[face][int(idx)]
+            self._maj_arbre_sections()
+
+    def _bouger_section(self, delta):
+        sel = self.arbre_sections.selection()
+        if not sel:
+            return
+        face, idx = sel[0].split(":")
+        idx = int(idx)
+        nouveau = idx + delta
+        if 0 <= nouveau < len(self.data[face]):
+            lst = self.data[face]
+            lst[idx], lst[nouveau] = lst[nouveau], lst[idx]
+            self._maj_arbre_sections()
+            self.arbre_sections.selection_set("%s:%d" % (face, nouveau))
+
+    # ------------------------------------------------------------- Onglet 6
+    def _onglet_json(self):
+        onglet = ttk.Frame(self.notebook, padding=8)
+        self.notebook.add(onglet, text="  JSON (avancé)  ")
+
+        haut = ttk.Frame(onglet)
+        haut.pack(fill="x")
+        ttk.Button(haut, text="Appliquer ce JSON à la fiche",
+                   command=self._appliquer_json).pack(side="left")
+        ttk.Button(haut, text="Recharger depuis le formulaire",
+                   command=self._maj_zone_json).pack(side="left", padx=4)
+        ttk.Button(haut, text="Charger un fichier JSON…",
+                   command=self._charger_json).pack(side="left")
+        ttk.Label(haut, foreground="#555",
+                  text="(pour les réglages fins — l'assistant suffit "
+                       "normalement)").pack(side="left", padx=8)
+
+        ttk.Label(onglet, text="Contenu de la fiche (JSON, éditable) :"
+                  ).pack(anchor="w", pady=(8, 2))
+        self.json_zone = self._zone_texte(onglet)
+
+    def _sync_onglets(self, e=None):
+        onglet = self.notebook.tab(self.notebook.select(), "text")
+        if "JSON" in onglet:
+            self._maj_zone_json()
+
+    def _maj_zone_json(self):
+        self.json_zone.delete("1.0", "end")
+        self.json_zone.insert(
+            "1.0", json.dumps(self.data, ensure_ascii=False, indent=2))
+
+    def _appliquer_json(self):
+        try:
+            self.data = json.loads(self.json_zone.get("1.0", "end"))
+        except json.JSONDecodeError as e:
+            messagebox.showerror("JSON invalide",
+                                 "Le JSON a une erreur :\n" + str(e))
+            return
+        self._remplir_formulaire()
+        self.statut.set("JSON appliqué à la fiche.")
 
     # ------------------------------------------------------------- Onglet 2
     def _onglet_pdf(self):
@@ -575,10 +948,15 @@ class PsychodataApp(tk.Tk):
             filetypes=[("Fiches JSON", "*.json"), ("Tous", "*.*")])
         if not chemin:
             return
-        with open(chemin, encoding="utf-8") as f:
-            self.json_zone.delete("1.0", "end")
-            self.json_zone.insert("1.0", f.read())
+        try:
+            with open(chemin, encoding="utf-8") as f:
+                self.data = json.load(f)
+        except json.JSONDecodeError as e:
+            messagebox.showerror("JSON invalide",
+                                 "Le JSON a une erreur :\n" + str(e))
+            return
         self.chemin_json = chemin
+        self._remplir_formulaire()
         self.statut.set(f"Fiche chargée : {os.path.basename(chemin)}")
 
     def _sauver_json(self):
@@ -593,23 +971,21 @@ class PsychodataApp(tk.Tk):
             filetypes=[("Fiches JSON", "*.json")])
         if not chemin:
             return
+        self._formulaire_vers_data()
         with open(chemin, "w", encoding="utf-8") as f:
-            f.write(self.json_zone.get("1.0", "end"))
+            f.write(json.dumps(self.data, ensure_ascii=False, indent=2))
         self.chemin_json = chemin
         self.statut.set(f"JSON enregistré : {chemin}")
 
     def _nouveau_modele(self):
-        self.json_zone.delete("1.0", "end")
-        self.json_zone.insert("1.0", MODELE_JSON)
+        self.data = json.loads(MODELE_JSON)
         self.chemin_json = None
+        self._remplir_formulaire()
         self.statut.set("Nouvelle fiche (modèle vierge).")
 
     def _generer(self):
-        try:
-            data = json.loads(self.json_zone.get("1.0", "end"))
-        except json.JSONDecodeError as e:
-            messagebox.showerror("JSON invalide", f"Le JSON a une erreur :\n{e}")
-            return
+        self._formulaire_vers_data()
+        data = self.data
         police = self.police_var.get()
         police = None if police.startswith("(auto") else float(police)
 
@@ -700,4 +1076,106 @@ class PsychodataApp(tk.Tk):
             ocr_progression("OCR terminé.")
         return "\n\n===== PAGE =====\n\n".join(texte_pages)
 
+    def _sauver_texte(self):
+        contenu = self.pdf_zone.get("1.0", "end").strip()
+        if not contenu:
+            messagebox.showinfo("Rien à enregistrer", "Aucun texte extrait.")
+            return
+        try:
+            import parametres
+            dossier = parametres.dossier_cours()
+        except Exception:
+            dossier = None
+        chemin = filedialog.asksaveasfilename(
+            defaultextension=".txt", initialfile="cours.txt",
+            initialdir=dossier,
+            filetypes=[("Texte", "*.txt")])
+        if chemin:
+            with open(chemin, "w", encoding="utf-8") as f:
+                f.write(contenu)
+            self.statut.set(f"Texte enregistré : {chemin}")
 
+
+    def _rechercher(self):
+        requete = self.requete_var.get().strip()
+        if not requete:
+            return
+        sources = [n for n, v in self.cases_sources.items() if v.get()]
+        self.btn_recherche.config(state="disabled")
+        self.statut.set(f"Recherche « {requete} » en cours…")
+
+        def apres(res, erreur):
+            self.btn_recherche.config(state="normal")
+            if erreur:
+                messagebox.showerror("Erreur de recherche", erreur)
+                self.statut.set("Échec de la recherche.")
+                return
+            self.psy_zone.delete("1.0", "end")
+            self.psy_zone.insert("1.0", res)
+            self.statut.set(f"Recherche « {requete} » terminée.")
+
+        lancer_dans_thread(
+            lambda: self._recherche_travail(requete, sources), apres)
+
+    def _recherche_travail(self, requete, sources):
+        import io
+        from contextlib import redirect_stdout
+        import psychodata
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            res = psychodata.chercher(requete, sources or None)
+            psychodata.afficher(requete, res)
+        return buf.getvalue().strip()
+
+    # ---------------------------------------------------------- Actions 4
+    def _afficher_memoire(self):
+        try:
+            import memoire
+            m = memoire.charger()
+            conf = sum(1 for t in m["glossaire"].values()
+                       if t.get("occurrences", 1) > 1)
+            lignes = ["=== MÉMOIRE PSYCHODATA ===",
+                      f"fiches enregistrées : {len(m['journal'])}",
+                      f"termes au glossaire : {len(m['glossaire'])}",
+                      f"auteurs connus      : {len(m['auteurs'])}",
+                      f"termes confirmés 2x+: {conf}",
+                      "", "--- historique ---"]
+            for j in m["journal"][-10:]:
+                lignes.append(f"  {j['date']}  {j['fichier']}  "
+                              f"(police {j.get('police')}, "
+                              f"{j['sections']} sections)")
+            self.memoire_zone.delete("1.0", "end")
+            self.memoire_zone.insert("1.0", "\n".join(lignes))
+            self.statut.set("Mémoire à jour.")
+        except Exception as e:
+            self.memoire_zone.delete("1.0", "end")
+            self.memoire_zone.insert("1.0", f"Erreur : {e}")
+
+    def _voir_terme(self):
+        terme = self.terme_var.get().strip().lower()
+        if not terme:
+            return
+        try:
+            import memoire
+            m = memoire.charger()
+            e = m["glossaire"].get(terme)
+            self.memoire_zone.delete("1.0", "end")
+            if e:
+                self.memoire_zone.insert(
+                    "1.0", json.dumps(e, ensure_ascii=False, indent=2))
+            else:
+                self.memoire_zone.insert(
+                    "1.0", f"terme inconnu : {terme}\n"
+                           f"({len(m['glossaire'])} termes connus)")
+        except Exception as ex:
+            messagebox.showerror("Erreur", str(ex))
+
+
+if __name__ == "__main__":
+    app = PsychodataApp()
+    app.mainloop()
+
+
+if __name__ == "__main__":
+    app = PsychodataApp()
+    app.mainloop()

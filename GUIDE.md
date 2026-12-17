@@ -35,14 +35,21 @@ jeu, glossaire consultable).
 2. Le texte apparaît ; clique **Enregistrer le texte (.txt)** — il va dans le
    dossier des cours (configurable dans l'onglet Éditeur UE → Options).
 
-### Étape 2 — Préparer la fiche JSON (onglet « Fiche »)
-1. Clique **Nouveau (modèle)** : un squelette vierge se charge.
-2. Remplis le contenu (voir « Anatomy d'une fiche » plus bas).
-   - le champ **`"ue"`** classe automatiquement les connaissances de la fiche
-     dans la bonne Unité d'enseignement ;
-   - le champ **`"couleur"`** (optionnel) force la couleur d'une section,
-     sinon le code couleur du modèle s'applique par numéro.
-3. **Enregistrer le JSON**, puis **Générer la fiche .docx**.
+### Étape 2 — Créer la fiche (onglet « Fiche »)
+L'onglet « Fiche » est un **formulaire** : tu n'as jamais besoin de toucher au JSON.
+1. Remplis le **titre**, le **sous-titre** et choisis l'**UE**.
+2. Complète les 3 lignes de **méta** (Matière, N° CM/Séance, Thème abordé).
+3. Dans la liste des sections, clique **Ajouter** (ou double-clic pour éditer) :
+   la fenêtre d'édition te laisse choisir la face (recto/verso), le type
+   (liste, tableau, texte, ▲ attention), le titre et le contenu — pour une
+   liste, une ligne = un point « Terme : détail » ; pour un tableau, les
+   colonnes puis les lignes, cellules séparées par ` | `.
+4. Les boutons **▲ / ▼** réordonnent les sections (le numéro pilote la couleur).
+5. **Générer la fiche .docx** directement, ou **Enregistrer le JSON** pour garder
+   un fichier réutilisable.
+6. Besoin d'un réglage fin ? L'onglet **« JSON (avancé) »** montre et édite le
+   même contenu en JSON brut (bouton **Appliquer** pour reporter tes
+   modifications dans le formulaire).
 
 ### Étape 3 — Imprimer
 Le .docx fait exactement **2 pages** (recto / verso). Dans Word :
@@ -180,7 +187,7 @@ Installation à partir du dépôt : copier `rainmeter/Psychodata/` dans
 
 ```
 fiches-revision/
-├── interface.py          ← l'application (GUI, 5 onglets)   [python interface.py]
+├── interface.py          ← l'application (GUI, 6 onglets)   [python interface.py]
 ├── generateur_docx.py    ← JSON → .docx A5 (code couleur inclus)
 ├── memoire.py            ← l'apprentissage persistant
 ├── parametres.py         ← dossiers et préférences (local)
