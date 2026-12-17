@@ -86,6 +86,37 @@ def lancer_dans_thread(fn, apres=None):
     t.start()
 
 
+def ocr_pymupdf(doc, progression=None, dpi=200):
+    """OCR français de chaque page (images rendues via PyMuPDF)."""
+    import io
+    import os
+
+    import pytesseract
+    from PIL import Image
+
+    exe = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+    pytesseract.pytesseract.tesseract_cmd = exe
+    tessdata = os.path.join(os.environ.get("LOCALAPPDATA",
+                                           os.path.expanduser("~")),
+                            "Psychodata", "tessdata")
+    config = ""
+    if os.path.isdir(tessdata):
+        # Tesseract exige des slashs avant ; pas de guillemets (pas d'espaces)
+        config = "--tessdata-dir " + tessdata.replace("\\", "/")
+    langues = "fra+eng" if os.path.exists(
+        os.path.join(tessdata, "fra.traineddata")) else "eng"
+
+    pages_texte = []
+    for i, page in enumerate(doc, 1):
+        if progression:
+            progression(f"OCR page {i}/{len(doc)}…")
+        pix = page.get_pixmap(dpi=dpi)
+        img = Image.open(io.BytesIO(pix.tobytes("png")))
+        pages_texte.append(pytesseract.image_to_string(
+            img, lang=langues, config=config) or "")
+    return pages_texte
+
+
 # ----------------------------------------------------------------------------
 # Application
 # ----------------------------------------------------------------------------
@@ -627,6 +658,9 @@ class PsychodataApp(tk.Tk):
         self.chemin_pdf.set(chemin)
         self.statut.set("Extraction du texte…")
 
+        def progression(msg):
+            self.after(0, lambda: self.statut.set(msg))
+
         def apres(res, erreur):
             if erreur:
                 messagebox.showerror("Erreur d'extraction", erreur)
@@ -637,117 +671,33 @@ class PsychodataApp(tk.Tk):
             self.statut.set(f"Texte extrait ({len(res)} caractères) : "
                             f"{os.path.basename(chemin)}")
 
-        lancer_dans_thread(lambda: self._extraire_travail(chemin), apres)
+        lancer_dans_thread(
+            lambda: self._extraire_travail(chemin, progression), apres)
 
-    def _extraire_travail(self, chemin):
-        # PyMuPDF d'abord : rapide et robuste (pypdf peut rester bloqué
-        # indéfiniment sur certains PDF mal formés) ; pypdf en repli.
+    def _extraire_travail(self, chemin, ocr_progression=None):
+        """Extraction PyMuPDF (pypdf en repli) ; si le PDF est scanné
+        (couche texte quasi vide), bascule automatiquement en OCR
+        Tesseract français, page par page."""
+        texte_pages = []
+        avec_ocr = False
         try:
             import pymupdf
             with pymupdf.open(chemin) as doc:
                 if doc.needs_pass:
                     doc.authenticate("")   # PDF « protégé » sans mot de passe
-                pages = [p.get_text("text") or "" for p in doc]
+                for page in doc:
+                    texte_pages.append(page.get_text("text") or "")
+                total = len(texte_pages)
+                if sum(len(t.strip()) for t in texte_pages) < 30 * total:
+                    # PDF scanné : OCR
+                    avec_ocr = True
+                    texte_pages = ocr_pymupdf(doc, ocr_progression)
         except ImportError:
             from pypdf import PdfReader
             pages = [p.extract_text() or "" for p in PdfReader(chemin).pages]
-        return "\n\n===== PAGE =====\n\n".join(pages)
-
-    def _sauver_texte(self):
-        contenu = self.pdf_zone.get("1.0", "end").strip()
-        if not contenu:
-            messagebox.showinfo("Rien à enregistrer", "Aucun texte extrait.")
-            return
-        try:
-            import parametres
-            dossier = parametres.dossier_cours()
-        except Exception:
-            dossier = None
-        chemin = filedialog.asksaveasfilename(
-            defaultextension=".txt", initialfile="cours.txt",
-            initialdir=dossier,
-            filetypes=[("Texte", "*.txt")])
-        if chemin:
-            with open(chemin, "w", encoding="utf-8") as f:
-                f.write(contenu)
-            self.statut.set(f"Texte enregistré : {chemin}")
-
-    # ---------------------------------------------------------- Actions 3
-    def _rechercher(self):
-        requete = self.requete_var.get().strip()
-        if not requete:
-            return
-        sources = [n for n, v in self.cases_sources.items() if v.get()]
-        self.btn_recherche.config(state="disabled")
-        self.statut.set(f"Recherche « {requete} » en cours…")
-
-        def apres(res, erreur):
-            self.btn_recherche.config(state="normal")
-            if erreur:
-                messagebox.showerror("Erreur de recherche", erreur)
-                self.statut.set("Échec de la recherche.")
-                return
-            self.psy_zone.delete("1.0", "end")
-            self.psy_zone.insert("1.0", res)
-            self.statut.set(f"Recherche « {requete} » terminée.")
-
-        lancer_dans_thread(
-            lambda: self._recherche_travail(requete, sources), apres)
-
-    def _recherche_travail(self, requete, sources):
-        import io
-        from contextlib import redirect_stdout
-        import psychodata
-        buf = io.StringIO()
-        with redirect_stdout(buf):
-            res = psychodata.chercher(requete, sources or None)
-            psychodata.afficher(requete, res)
-        return buf.getvalue().strip()
-
-    # ---------------------------------------------------------- Actions 4
-    def _afficher_memoire(self):
-        try:
-            import memoire
-            m = memoire.charger()
-            conf = sum(1 for t in m["glossaire"].values()
-                       if t.get("occurrences", 1) > 1)
-            lignes = ["=== MÉMOIRE PSYCHODATA ===",
-                      f"fiches enregistrées : {len(m['journal'])}",
-                      f"termes au glossaire : {len(m['glossaire'])}",
-                      f"auteurs connus      : {len(m['auteurs'])}",
-                      f"termes confirmés 2x+: {conf}",
-                      "", "--- historique ---"]
-            for j in m["journal"][-10:]:
-                lignes.append(f"  {j['date']}  {j['fichier']}  "
-                              f"(police {j.get('police')}, "
-                              f"{j['sections']} sections)")
-            self.memoire_zone.delete("1.0", "end")
-            self.memoire_zone.insert("1.0", "\n".join(lignes))
-            self.statut.set("Mémoire à jour.")
-        except Exception as e:
-            self.memoire_zone.delete("1.0", "end")
-            self.memoire_zone.insert("1.0", f"Erreur : {e}")
-
-    def _voir_terme(self):
-        terme = self.terme_var.get().strip().lower()
-        if not terme:
-            return
-        try:
-            import memoire
-            m = memoire.charger()
-            e = m["glossaire"].get(terme)
-            self.memoire_zone.delete("1.0", "end")
-            if e:
-                self.memoire_zone.insert(
-                    "1.0", json.dumps(e, ensure_ascii=False, indent=2))
-            else:
-                self.memoire_zone.insert(
-                    "1.0", f"terme inconnu : {terme}\n"
-                           f"({len(m['glossaire'])} termes connus)")
-        except Exception as ex:
-            messagebox.showerror("Erreur", str(ex))
+            texte_pages = pages
+        if ocr_progression and avec_ocr:
+            ocr_progression("OCR terminé.")
+        return "\n\n===== PAGE =====\n\n".join(texte_pages)
 
 
-if __name__ == "__main__":
-    app = PsychodataApp()
-    app.mainloop()

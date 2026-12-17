@@ -200,6 +200,7 @@ fiches-revision/
 |---|---|
 | La recherche du panneau ne renvoie rien | Wikipedia exige un User-Agent ; le skin doit contenir `UserAgent=` dans les mesures `MeasureWiki*` (corrigé en 1.0.1). Vérifier le log `AppData\Roaming\Rainmeter\Rainmeter.log`. |
 | Le panneau affiche des valeurs périmées | bouton « Mettre à jour », ou `python memoire.py --stats` puis rechargement. |
+| PDF scanné sans texte (l'extraction reste vide) | L'OCR se déclenche **automatiquement** (Tesseract français, installé par le script) — la barre de statut affiche « OCR page x/y… ». Compte ~1 s par page. |
 | La fiche déborde sur 3 pages | laisse la police en « auto » (suggestion mémoire), ou baisse d'un cran (`--police 6.0`). |
 | Définitions divergentes signalées | deux fiches donnent deux formulations : compare dans l'onglet Mémoire (« Voir ») et corrige la fiche ou supprime l'entrée dans l'Éditeur UE. |
 | Rainmeter désactivé après édition d'un .ini | toujours arrêter Rainmeter avant d'éditer ses fichiers : `taskkill /IM Rainmeter.exe /F` → édition → relance. |
