@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Psychodata — Guide</title><style>
+:root {
+  --paper: #f8faff; --card: #ffffff; --ink: #182742; --muted: #69778f;
+  --blue: #4960ee; --teal: #219991; --line: #dde4f0;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: "Segoe UI", sans-serif; font-size: 15px; line-height: 1.55;
+}
+.page { max-width: 860px; margin: 24px auto 60px; padding: 0 20px; }
+h1 {
+  font-size: 30px; color: var(--ink); border-bottom: 3px solid var(--blue);
+  padding-bottom: 10px;
+}
+h2 {
+  font-size: 21px; color: var(--blue); margin-top: 38px;
+  border-bottom: 1px solid var(--line); padding-bottom: 6px;
+}
+h3 { font-size: 17px; color: var(--teal); margin-top: 26px; }
+blockquote {
+  margin: 16px 0; padding: 12px 18px; background: var(--card);
+  border-left: 4px solid var(--teal); border-radius: 8px; color: var(--muted);
+}
+table {
+  border-collapse: collapse; width: 100%; margin: 14px 0;
+  background: var(--card); border-radius: 10px; overflow: hidden;
+  box-shadow: 0 1px 3px rgba(24,39,66,.08);
+}
+th { background: var(--blue); color: #fff; text-align: left; }
+th, td { padding: 8px 12px; border: 1px solid var(--line); font-size: 14px; }
+tr:nth-child(even) td { background: #f4f6fd; }
+code {
+  background: #eef1fb; color: #3a3fd4; border-radius: 5px;
+  padding: 1px 6px; font-family: Consolas, monospace; font-size: 13px;
+}
+pre {
+  background: #182742; color: #dfe6ff; border-radius: 12px;
+  padding: 14px 18px; overflow-x: auto;
+}
+pre code { background: none; color: inherit; padding: 0; }
+a { color: var(--blue); text-decoration: none; }
+a:hover { text-decoration: underline; }
+li { margin: 3px 0; }
+.entete {
+  background: var(--card); border-radius: 14px; padding: 14px 22px;
+  box-shadow: 0 2px 6px rgba(24,39,66,.10); margin-bottom: 22px;
+  display: flex; align-items: center; gap: 14px;
+}
+.pastille {
+  width: 44px; height: 44px; border-radius: 10px; background: #ebee ff;
+  background: #ebeeff; color: var(--blue); font-weight: 600; font-size: 20px;
+  display: flex; align-items: center; justify-content: center;
+}
+.entete .t { font-weight: 600; font-size: 17px; }
+.entete .s { color: var(--muted); font-size: 12px; }
+</style></head>
+<body><div class="page">
+<div class="entete"><div class="pastille">P</div>
+<div><div class="t">Psychodata — Guide de l'application</div>
+<div class="s">fiches de révision A5 · mémoire d'apprentissage · sources ouvertes</div>
+</div></div>
+<h1>Guide Psychodata — comprendre et utiliser l'application</h1>
+<blockquote>
+<p><strong>Psychodata</strong> transforme tes PDF de cours en fiches de révision A5
+recto/verso (fichiers Word modifiables), apprend au fil des générations,
+interroge des sources ouvertes en psychologie, et affiche tout ça sur ton
+bureau via un panneau Rainmeter.</p>
+</blockquote>
+<hr />
+<h2>1. L'idée générale</h2>
+<pre><code>PDF de cours ──► texte extrait ──► fiche JSON ──► .docx A5 (2 pages)
+                                      │
+                                      ▼
+                                 MÉMOIRE (apprentissage)
+                                      │
+        ┌─────────────────────────────┼─────────────────────────┐
+        ▼                             ▼                         ▼
+  glossaire cumulé            suggestion de police       panneau Rainmeter
+  (définitions, concepts,     (la bonne taille du        (stats + recherche
+  auteurs) classés par UE     premier coup)              Wikipedia en direct)
+</code></pre>
+<p>Chaque fiche générée <strong>enrichit la mémoire</strong> : plus tu génères, plus le
+système est pertinent (définitions confirmées, police adaptée d'entrée de
+jeu, glossaire consultable).</p>
+<hr />
+<h2>2. Le cycle complet, étape par étape</h2>
+<h3>Étape 1 — Extraire le texte du PDF (onglet « Cours (PDF) »)</h3>
+<ol>
+<li>Clique <strong>Choisir un PDF de cours…</strong></li>
+<li>Le texte apparaît ; clique <strong>Enregistrer le texte (.txt)</strong> — il va dans le
+   dossier des cours (configurable dans l'onglet Éditeur UE → Options).</li>
+</ol>
+<h3>Étape 2 — Préparer la fiche JSON (onglet « Fiche »)</h3>
+<ol>
+<li>Clique <strong>Nouveau (modèle)</strong> : un squelette vierge se charge.</li>
+<li>Remplis le contenu (voir « Anatomy d'une fiche » plus bas).</li>
+<li>le champ <strong><code>"ue"</code></strong> classe automatiquement les connaissances de la fiche
+     dans la bonne Unité d'enseignement ;</li>
+<li>le champ <strong><code>"couleur"</code></strong> (optionnel) force la couleur d'une section,
+     sinon le code couleur du modèle s'applique par numéro.</li>
+<li><strong>Enregistrer le JSON</strong>, puis <strong>Générer la fiche .docx</strong>.</li>
+</ol>
+<h3>Étape 3 — Imprimer</h3>
+<p>Le .docx fait exactement <strong>2 pages</strong> (recto / verso). Dans Word :
+<code>Impression → 2 pages par feuille (A4 paysage) + recto verso</code> → tu découpes
+et obtiens ta fiche A5.</p>
+<hr />
+<h2>3. Anatomie d'une fiche JSON</h2>
+<pre><code class="language-jsonc">{
+  &quot;titre&quot;: &quot;CM N°2 — Psychopathologie&quot;,          // bandeau du haut (bleu nuit)
+  &quot;sous_titre&quot;: &quot;Histoire de la psychiatrie…&quot;,
+  &quot;ue&quot;: &quot;Psychopathologie&quot;,                      // classement dans la mémoire
+  &quot;meta&quot;: { &quot;Matière&quot;: &quot;…&quot;, &quot;N° CM / Séance&quot;: &quot;…&quot; },  // encadré gris-bleu
+
+  &quot;recto&quot;: [ /* sections 1 à 4 */ ],
+  &quot;verso&quot;: [ /* sections 5 à 8 + attention */ ]
+}
+</code></pre>
+<h3>Types de sections</h3>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Contenu</th>
+<th>Rendu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"liste"</code></td>
+<td><code>"items": ["…", {"terme": "…", "detail": "…"}]</code></td>
+<td>puces colorées (terme en gras)</td>
+</tr>
+<tr>
+<td><code>"table"</code></td>
+<td><code>"colonnes": [...], "lignes": [[...], ...]</code></td>
+<td>en-tête coloré texte blanc, grille fine</td>
+</tr>
+<tr>
+<td><code>"texte"</code></td>
+<td><code>"paragraphes": [...]</code></td>
+<td>paragraphes simples</td>
+</tr>
+<tr>
+<td><code>"attention"</code></td>
+<td><code>"texte": "…"</code></td>
+<td>triangle rouge + corps italique (en fin de verso)</td>
+</tr>
+</tbody>
+</table>
+<h3>Code couleur (celui du modèle CM2 Psychopatho)</h3>
+<table>
+<thead>
+<tr>
+<th>N°</th>
+<th>Couleur</th>
+<th>Usage typique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>🟤 brun <code>7B4A21</code></td>
+<td>concepts et notions clés</td>
+</tr>
+<tr>
+<td>2</td>
+<td>🔴 rouge <code>C01E2D</code></td>
+<td>définitions</td>
+</tr>
+<tr>
+<td>3</td>
+<td>🟢 vert <code>2E7D32</code></td>
+<td>auteurs &amp; figures</td>
+</tr>
+<tr>
+<td>4</td>
+<td>🔵 bleu <code>1F6FCB</code></td>
+<td>dates importantes</td>
+</tr>
+<tr>
+<td>5</td>
+<td>🔵 bleu <code>1F6FCB</code></td>
+<td>schémas (processus)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>🟣 violet <code>711CA8</code></td>
+<td>schémas (étapes)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>🔴 rouge <code>C01E2D</code></td>
+<td>structure / étude de cas</td>
+</tr>
+<tr>
+<td>8</td>
+<td>🟠 orange <code>E86A17</code></td>
+<td>précautions &amp; pièges</td>
+</tr>
+</tbody>
+</table>
+<p>Chaque section accepte aussi <code>"note": "…"</code> (légende italique grise sous un
+tableau) et <code>"largeurs": [0.3, 0.7]</code> (répartition des colonnes).</p>
+<hr />
+<h2>4. L'onglet « Éditeur UE » — le classeur de connaissances</h2>
+<p>C'est là que la mémoire s'organise et se nourrit :</p>
+<ul>
+<li><strong>Unités d'enseignement</strong> : crée tes UE (Neurosciences, Psychopathologie…).
+  Tout ce que le système apprend est classé dedans.</li>
+<li><strong>Tableau des entrées</strong> : pour l'UE sélectionnée, toutes les définitions,
+  concepts et auteurs, avec leur nombre d'occurrences et leur origine.</li>
+<li><strong>Reclasser / supprimer</strong> : sélectionne une ligne et déplace-la vers une
+  autre UE, change son type, ou supprime-la (contrôle qualité).</li>
+<li><strong>Injecter une ressource</strong> : ajoute toi-même une définition, un concept ou
+  un auteur. Le bouton <strong>Rechercher dans les sources ouvertes</strong> préremplit la
+  définition depuis Wikipedia — vérifie, corrige, puis <strong>Injecter</strong>.</li>
+</ul>
+<hr />
+<h2>5. La mémoire — ce que le système « apprend »</h2>
+<p>À chaque génération, <code>memoire.py</code> :</p>
+<ol>
+<li><strong>extrait</strong> les termes/définitions (tableaux Terme-Définition) et les
+   auteurs (tableaux Auteur-Contribution) de la fiche ;</li>
+<li><strong>les déduplique</strong> dans le glossaire : une définition retrouvée identique
+   est <strong>confirmée</strong> (compteur d'occurrences, fiabilité ↑), une définition
+   divergente est signalée (contrôle de cohérence) ;</li>
+<li><strong>note la densité</strong> de la fiche et la police qui a « tenu » sur 2 pages —
+   la prochaine fiche de densité similaire part directement de la bonne taille ;</li>
+<li><strong>classe</strong> le tout dans l'UE de la fiche ;</li>
+<li><strong>rafraîchit le panneau Rainmeter</strong> (stats + dernières définitions).</li>
+</ol>
+<p>Où vivent les données (tout est local, jamais versionné) :</p>
+<pre><code>%LOCALAPPDATA%\Psychodata\memoire_psychodata.json   ← la base d'apprentissage
+%LOCALAPPDATA%\Psychodata\parametres.json           ← dossiers, UE, préférences
+</code></pre>
+<p>En ligne de commande :</p>
+<pre><code class="language-bash">python memoire.py --stats              # ce que le système a appris
+python memoire.py --glossaire          # le glossaire cumulé
+python memoire.py --glossaire synapse  # une entrée précise
+python parametres.py --dossier &quot;D:\Mes\Fiches&quot;
+</code></pre>
+<hr />
+<h2>6. L'onglet « Psychodata » — les sources ouvertes</h2>
+<p>Le moteur (<code>psychodata.py</code> + <code>sources.json</code>) interroge des bases libres :</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Contenu</th>
+<th>État</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>wikipedia_fr</td>
+<td>encyclopédie (définitions rapides)</td>
+<td>actif</td>
+</tr>
+<tr>
+<td>wikidata</td>
+<td>données structurées</td>
+<td>actif</td>
+</tr>
+<tr>
+<td>openalex</td>
+<td>publications scientifiques</td>
+<td>actif</td>
+</tr>
+<tr>
+<td>pubmed</td>
+<td>littérature biomédicale</td>
+<td>actif</td>
+</tr>
+<tr>
+<td>hal</td>
+<td>archives ouvertes françaises</td>
+<td>actif</td>
+</tr>
+<tr>
+<td>wikipedia_en</td>
+<td>version anglaise</td>
+<td>inactif (activable)</td>
+</tr>
+</tbody>
+</table>
+<p>Coche/décoche les sources selon le besoin, tape ta requête, Entrée.
+Les résultats se retrouvent aussi dans l'éditeur (bouton d'injection).</p>
+<hr />
+<h2>7. Le panneau Rainmeter</h2>
+<p>Le panneau de bureau (<code>Documents\Rainmeter\Skins\Psychodata</code>) reprend
+l'esthétique de ton skin principal :</p>
+<ul>
+<li><strong>carte Mémoire</strong> : fiches, termes, confirmations, auteurs — bouton
+  « Mettre à jour » (recharge les stats) et « <strong>Nouvelle fiche ›</strong> » (ouvre
+  l'interface directement) ;</li>
+<li><strong>carte Recherche</strong> : clique le champ, tape, Entrée — 3 résultats Wikipedia
+  cliquables (ils s'ouvrent dans ton navigateur) ;</li>
+<li><strong>Glossaire appris</strong> : les 8 dernières définitions les plus confirmées ;</li>
+<li><strong>Outils rapides</strong> : interface complète, dossier des fiches, rechargement.</li>
+</ul>
+<p>Installation à partir du dépôt : copier <code>rainmeter/Psychodata/</code> dans
+<code>Documents\Rainmeter\Skins\</code>.</p>
+<hr />
+<h2>8. Arborescence du projet</h2>
+<pre><code>fiches-revision/
+├── interface.py          ← l'application (GUI, 5 onglets)   [python interface.py]
+├── generateur_docx.py    ← JSON → .docx A5 (code couleur inclus)
+├── memoire.py            ← l'apprentissage persistant
+├── parametres.py         ← dossiers et préférences (local)
+├── psychodata.py         ← moteur de sources ouvertes
+├── sources.json          ← registre des sources (actif/inactif)
+├── extraire_texte.py     ← extraction PDF en CLI
+├── rainmeter/Psychodata/ ← le skin (Stats.inc fourni vide)
+├── README.md             ← vue technique
+└── GUIDE.md              ← ce guide
+</code></pre>
+<hr />
+<h2>9. Dépannage</h2>
+<table>
+<thead>
+<tr>
+<th>Symptôme</th>
+<th>Cause / solution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>La recherche du panneau ne renvoie rien</td>
+<td>Wikipedia exige un User-Agent ; le skin doit contenir <code>UserAgent=</code> dans les mesures <code>MeasureWiki*</code> (corrigé en 1.0.1). Vérifier le log <code>AppData\Roaming\Rainmeter\Rainmeter.log</code>.</td>
+</tr>
+<tr>
+<td>Le panneau affiche des valeurs périmées</td>
+<td>bouton « Mettre à jour », ou <code>python memoire.py --stats</code> puis rechargement.</td>
+</tr>
+<tr>
+<td>La fiche déborde sur 3 pages</td>
+<td>laisse la police en « auto » (suggestion mémoire), ou baisse d'un cran (<code>--police 6.0</code>).</td>
+</tr>
+<tr>
+<td>Définitions divergentes signalées</td>
+<td>deux fiches donnent deux formulations : compare dans l'onglet Mémoire (« Voir ») et corrige la fiche ou supprime l'entrée dans l'Éditeur UE.</td>
+</tr>
+<tr>
+<td>Rainmeter désactivé après édition d'un .ini</td>
+<td>toujours arrêter Rainmeter avant d'éditer ses fichiers : <code>taskkill /IM Rainmeter.exe /F</code> → édition → relance.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>10. Confidentialité — la règle d'or</h2>
+<p>Le contenu des cours et des PDF est <strong>sous copyright</strong> : il ne quitte jamais
+ta machine.</p>
+<ul>
+<li>Le dépôt git ne contient <strong>que du code</strong> — le <code>.gitignore</code> bloque par
+  défaut tout ce qui est dérivé des cours (<code>cours*.json</code>, <code>*_fiche.docx</code>,
+  <code>*.pdf</code>, aperçus…).</li>
+<li>La base mémoire et les paramètres vivent dans
+  <code>%LOCALAPPDATA%\Psychodata\</code>, <strong>hors du dépôt</strong>.</li>
+<li>Le skin versionné contient un <code>Stats.inc</code> <strong>vide</strong> ; il se remplit
+  localement à chaque fiche.</li>
+</ul>
+</div></body></html>
