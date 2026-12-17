@@ -19,6 +19,7 @@ import os
 import re
 import sys
 import threading
+import time
 import traceback
 import webbrowser
 
@@ -346,6 +347,7 @@ class PsychodataApp(tk.Tk):
         self.progression.pack(fill="x", side="bottom")
 
         self._onglet_assistant()
+        self._onglet_fiches()
         self._onglet_psychodata()
         self._onglet_memoire()
         self._onglet_editeur()
@@ -634,6 +636,154 @@ class PsychodataApp(tk.Tk):
         self.statut.set("JSON appliqué à la fiche.")
 
     # ------------------------------------------------------------- Onglet 2
+    # ---------------------------------------------------------------- Onglet
+    def _onglet_fiches(self):
+        """Fiches déjà générées : consulter, ouvrir dans Word, recharger
+        le JSON correspondant dans l'éditeur, supprimer."""
+        onglet = ttk.Frame(self.notebook, padding=8)
+        self.notebook.add(onglet, text="  Fiches  ")
+
+        haut = ttk.Frame(onglet)
+        haut.pack(fill="x", pady=(0, 4))
+        ttk.Button(haut, text="Actualiser",
+                   command=self._rafraichir_fiches).pack(side="left")
+        ttk.Button(haut, text="Ouvrir dans Word",
+                   command=self._ouvrir_fiche).pack(side="left", padx=6)
+        ttk.Button(haut, text="Ouvrir le JSON dans l'éditeur",
+                   command=self._charger_fiche_json).pack(side="left")
+        ttk.Button(haut, text="Ouvrir le dossier",
+                   command=self._ouvrir_dossier_fiches).pack(side="left",
+                                                             padx=6)
+        ttk.Button(haut, text="Supprimer",
+                   command=self._supprimer_fiche).pack(side="left")
+
+        cadre = ttk.Frame(onglet)
+        cadre.pack(fill="both", expand=True)
+        cols = ("nom", "date", "taille", "json")
+        self.arbre_fiches = ttk.Treeview(cadre, columns=cols,
+                                         selectmode="browse")
+        self.arbre_fiches.heading("nom", text="Fiche (.docx)")
+        self.arbre_fiches.heading("date", text="Générée le")
+        self.arbre_fiches.heading("taille", text="Taille")
+        self.arbre_fiches.heading("json", text="JSON associé")
+        self.arbre_fiches.column("nom", width=340, stretch=True)
+        self.arbre_fiches.column("date", width=140, anchor="center")
+        self.arbre_fiches.column("taille", width=80, anchor="e")
+        self.arbre_fiches.column("json", width=160, stretch=True)
+        scroll = ttk.Scrollbar(cadre, command=self.arbre_fiches.yview)
+        self.arbre_fiches.configure(yscrollcommand=scroll.set)
+        self.arbre_fiches.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
+        self.arbre_fiches.bind("<Double-1>",
+                               lambda e: self._ouvrir_fiche())
+
+        self._rafraichir_fiches()
+
+    def _dossier_fiches_courant(self):
+        try:
+            import parametres
+            return parametres.dossier_fiches()
+        except Exception:
+            return DOSSIER
+
+    def _rafraichir_fiches(self):
+        """Liste les .docx du dossier des fiches, du plus récent."""
+        self.arbre_fiches.delete(*self.arbre_fiches.get_children())
+        dossier = self._dossier_fiches_courant()
+        entrees = []
+        try:
+            for nom in os.listdir(dossier):
+                if not nom.lower().endswith(".docx"):
+                    continue
+                if nom.startswith("~$"):        # fichier temporaire Word
+                    continue
+                chemin = os.path.join(dossier, nom)
+                st = os.stat(chemin)
+                entrees.append((st.st_mtime, nom, chemin, st.st_size))
+        except OSError as exc:
+            self.statut.set(f"Dossier fiches inaccessible : {exc}")
+            return
+        entrees.sort(reverse=True)
+        for mtime, nom, chemin, taille in entrees:
+            quand = time.strftime("%d/%m/%Y %H:%M", time.localtime(mtime))
+            ko = f"{taille / 1024:.0f} Ko"
+            json_assoc = "oui" if os.path.exists(
+                os.path.join(dossier, nom.rsplit(".", 1)[0] + ".json")
+            ) else ""
+            self.arbre_fiches.insert("", "end", iid=chemin,
+                                     values=(nom, quand, ko, json_assoc))
+        n = len(entrees)
+        self.statut.set(f"{n} fiche(s) générée(s) dans {dossier}.")
+
+    def _fiche_selectionnee(self):
+        sel = self.arbre_fiches.selection()
+        return sel[0] if sel else None
+
+    def _ouvrir_fiche(self):
+        chemin = self._fiche_selectionnee()
+        if not chemin:
+            messagebox.showinfo("Aucune fiche",
+                                "Sélectionnez d'abord une fiche.")
+            return
+        try:
+            os.startfile(chemin)            # ouvre avec l'appli par défaut
+        except OSError as exc:
+            messagebox.showerror("Ouverture impossible", str(exc))
+
+    def _charger_fiche_json(self):
+        """Recharge le JSON de la fiche sélectionnée dans l'onglet Fiche."""
+        chemin = self._fiche_selectionnee()
+        if not chemin:
+            messagebox.showinfo("Aucune fiche",
+                                "Sélectionnez d'abord une fiche.")
+            return
+        json_path = chemin.rsplit(".", 1)[0] + ".json"
+        if not os.path.exists(json_path):
+            messagebox.showinfo(
+                "JSON absent",
+                f"Aucun JSON enregistré pour cette fiche :\n{json_path}\n\n"
+                "(Enregistrez la fiche en JSON depuis l'onglet Fiche.)")
+            return
+        try:
+            with open(json_path, encoding="utf-8") as f:
+                self.data = json.load(f)
+            self.chemin_json = json_path
+            self._remplir_formulaire()
+            self.notebook.select(0)         # retour sur l'onglet Fiche
+            self.statut.set(f"JSON rechargé : {os.path.basename(json_path)}")
+        except Exception as exc:
+            messagebox.showerror("Chargement impossible", str(exc))
+
+    def _ouvrir_dossier_fiches(self):
+        try:
+            os.startfile(self._dossier_fiches_courant())
+        except OSError as exc:
+            messagebox.showerror("Ouverture impossible", str(exc))
+
+    def _supprimer_fiche(self):
+        chemin = self._fiche_selectionnee()
+        if not chemin:
+            messagebox.showinfo("Aucune fiche",
+                                "Sélectionnez d'abord une fiche.")
+            return
+        if not messagebox.askyesno(
+                "Supprimer",
+                f"Supprimer définitivement « {os.path.basename(chemin)} » ?"):
+            return
+        try:
+            os.remove(chemin)
+        except PermissionError:
+            messagebox.showerror(
+                "Fichier verrouillé",
+                "La fiche est ouverte (dans Word ?) : fermez-la, puis "
+                "supprimez à nouveau.")
+            return
+        except OSError as exc:
+            messagebox.showerror("Suppression impossible", str(exc))
+            return
+        self._rafraichir_fiches()
+        self.statut.set(f"Fiche supprimée : {os.path.basename(chemin)}")
+
     # ------------------------------------------------------------- Onglet 2
     def _onglet_psychodata(self):
         onglet = ttk.Frame(self.notebook, padding=8)
