@@ -640,8 +640,17 @@ class PsychodataApp(tk.Tk):
         lancer_dans_thread(lambda: self._extraire_travail(chemin), apres)
 
     def _extraire_travail(self, chemin):
-        from pypdf import PdfReader
-        pages = [p.extract_text() or "" for p in PdfReader(chemin).pages]
+        # PyMuPDF d'abord : rapide et robuste (pypdf peut rester bloqué
+        # indéfiniment sur certains PDF mal formés) ; pypdf en repli.
+        try:
+            import pymupdf
+            with pymupdf.open(chemin) as doc:
+                if doc.needs_pass:
+                    doc.authenticate("")   # PDF « protégé » sans mot de passe
+                pages = [p.get_text("text") or "" for p in doc]
+        except ImportError:
+            from pypdf import PdfReader
+            pages = [p.extract_text() or "" for p in PdfReader(chemin).pages]
         return "\n\n===== PAGE =====\n\n".join(pages)
 
     def _sauver_texte(self):
