@@ -101,8 +101,18 @@ def exporter_rainmeter(dossier=None):
         return
     conf = sum(1 for t in m["glossaire"].values()
                if t.get("occurrences", 1) > 1)
+    if m['journal']:
+        nom = m['journal'][-1]['fichier']
+        for suffixe in ('_fiche.docx', '_fiche', '.docx'):
+            if nom.endswith(suffixe):
+                nom = nom[: -len(suffixe)]
+                break
+        derniere = nom.replace('_', ' ')[:32]
+    else:
+        derniere = 'aucune'
     lignes = [
         f"Fiches={len(m['journal'])}",
+        f"Derniere={derniere}",
         f"Termes={len(m['glossaire'])}",
         f"Confirmes={conf}",
         f"Auteurs={len(m['auteurs'])}",

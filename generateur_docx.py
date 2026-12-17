@@ -59,6 +59,7 @@ def couleur_section(sec):
     return COULEURS_SECTIONS.get(sec.get("numero"), COULEUR_DEFAUT)
 
 A5_W, A5_H = Cm(14.8), Cm(21.0)
+A4L_W, A4L_H = Cm(29.7), Cm(21.0)   # A4 paysage : 2 colonnes A5
 FS = 7.5  # taille de base, ajustée par generate()
 MARGIN = Cm(1.0)
 
@@ -297,13 +298,22 @@ def generate(data, out_path, base_fs=None):
     style.paragraph_format.space_after = Pt(2)
     style.paragraph_format.line_spacing = 1.0
 
-    # Page A5 portrait, marges fines
+    # Page A4 PAYSAGE : deux colonnes = recto (gauche) + verso (droite).
+    # Chaque colonne fait la largeur d'un A5 : impression recto/verso
+    # directe sur une feuille A4, sans mise en page supplémentaire.
     sec = doc.sections[0]
-    sec.page_width, sec.page_height = A5_W, A5_H
-    sec.orientation = WD_ORIENT.PORTRAIT
-    sec.left_margin = sec.right_margin = MARGIN
+    sec.page_width, sec.page_height = A4L_W, A4L_H
+    sec.orientation = WD_ORIENT.LANDSCAPE
+    sec.left_margin = sec.right_margin = Cm(0.8)
     sec.top_margin, sec.bottom_margin = Cm(0.7), Cm(0.7)
-    width_cm = 14.8 - 2.0  # largeur utile
+    _sectPr = sec._sectPr
+    _cols = _sectPr.find(qn('w:cols'))
+    if _cols is None:
+        _cols = OxmlElement('w:cols')
+        _sectPr.append(_cols)
+    _cols.set(qn('w:num'), '2')
+    _cols.set(qn('w:space'), '425')   # ~0,75 cm entre les colonnes
+    width_cm = 13.9  # largeur utile d'une colonne (= largeur A5 - marges)
 
     # ---- RECTO ----
     header_band(doc, data.get("titre", ""), data.get("sous_titre", ""),
@@ -313,13 +323,10 @@ def generate(data, out_path, base_fs=None):
     for s in data.get("recto", []):
         build_section(doc, s, width_cm, base_fs)
 
-    # ---- VERSO : nouvelle section Word (saut de page fiable) ----
-    from docx.enum.section import WD_SECTION
-    sec2 = doc.add_section(WD_SECTION.NEW_PAGE)
-    sec2.page_width, sec2.page_height = A5_W, A5_H
-    sec2.orientation = WD_ORIENT.PORTRAIT
-    sec2.left_margin = sec2.right_margin = MARGIN
-    sec2.top_margin, sec2.bottom_margin = Cm(0.7), Cm(0.7)
+    # ---- VERSO : saut de colonne (la 2e colonne du A4 paysage) ----
+    saut = doc.add_paragraph()
+    saut.paragraph_format.space_after = Pt(0)
+    saut.add_run().add_break(WD_BREAK.COLUMN)
     header_band(doc, data.get("titre", "") + " — suite",
                 data.get("sous_titre", ""), width_cm)
     for s in data.get("verso", []):

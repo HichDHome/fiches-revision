@@ -67,13 +67,17 @@ def _entrees():
     return lignes
 
 
-class Glossaire(tk.Tk):
-    def __init__(self):
-        super().__init__()
-        self.title("Psychodata — Glossaire")
-        self.geometry(f"{LARGEUR}x{HAUTEUR}")
-        self.minsize(640, 420)
+class GlossaireFrame(ttk.Frame):
+    """Composant réutilisable : arbre par lettre + filtre + détail.
+
+    Embarqué dans l'onglet Mémoire de interface.py et dans la fenêtre
+    autonome ci-dessous (lancée aussi depuis le skin Rainmeter).
+    """
+
+    def __init__(self, parent):
+        super().__init__(parent, padding=4)
         self.entrees = []
+        self.selection = None
         self._construire()
         self._recharger()
 
@@ -163,8 +167,10 @@ class Glossaire(tk.Tk):
             parent = self.arbre.insert("", "end", text=lettre, open=True,
                                        tags=("lettre",))
             for e in lettres[lettre]:
+                type_aff = "définition" if e["type"] == "definition" \
+                    else e["type"]
                 self.arbre.insert(parent, "end", text=e["terme"],
-                                  values=(e["ue"], e["type"]),
+                                  values=(e["ue"], type_aff),
                                   tags=("entree",))
 
     def _entree_selectionnee(self):
@@ -249,6 +255,17 @@ class Glossaire(tk.Tk):
         else:
             self.lbl_statut.configure(text="Suppression impossible.",
                                       foreground="#a33")
+
+
+class Glossaire(tk.Tk):
+    """Fenêtre autonome (lancée aussi depuis le skin Rainmeter)."""
+
+    def __init__(self):
+        super().__init__()
+        self.title("Psychodata — Glossaire")
+        self.geometry(f"{LARGEUR}x{HAUTEUR}")
+        self.minsize(640, 420)
+        GlossaireFrame(self).pack(fill="both", expand=True)
 
 
 def main():

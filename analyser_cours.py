@@ -1,0 +1,182 @@
+# -*- coding: utf-8 -*-
+"""Analyse d'un texte de cours extrait (PDF) : repère les notions,
+définitions, théories, auteurs et courants de psychologie.
+
+Retourne un dict de listes, sans prétendre à l'exhaustivité :
+l'interface laisse ensuite l'utilisateur éditer les sections avant
+génération. Les listes sont dédupliquées en conservant l'ordre.
+"""
+
+import re
+import unicodedata
+
+# Auteurs classiques de psychologie (complété par la mémoire de l'utilisateur)
+AUTEURS_CONNUS = [
+    "Freud", "Jung", "Adler", "Pavlov", "Skinner", "Watson", "Thorndike",
+    "Piaget", "Vygotsky", "Binet", "Wundt", "William James", "Ebbinghaus",
+    "Charcot", "Janet", "Claparède", "Wallon", "Bruner", "Erikson",
+    "Maslow", "Rogers", "Festinger", "Bandura", "Köhler", "Koffka",
+    "Wertheimer", "Lewin", "Neisser", "Beck", "Galton", "Spearman",
+    "Cattell", "Tolman", "Hull", "Bowlby", "Ainsworth", "Lorenz",
+    "Anna Freud", "Melanie Klein", "Winnicott", "Lacan", "Dolto",
+    "Ferenczi", "Rank", "Sullivan", "Fromm", "Horney", "Ebbinghaus",
+    "Bartlett", "Brunswik", "Murray", "Allport", "Cattell", "Eysenck",
+    "Mischel", "Kagan", "Stern", "Trevarthen", "Deci", "Ryan",
+    # psychiatrie / sociologie (histoire de la psychologie)
+    "Pinel", "Esquirol", "Kraepelin", "Bleuler", "Morel", "Magnan",
+    "Durkheim", "Ribot", "Bernheim", "Clérambault", "Sérieux",
+    "Capgras", "Kretschmer", "Schneider", "Jaspers", "Binswanger",
+]
+
+COURANTS = [
+    ("béhaviorisme", r"b[ée]haviou?risme"),
+    ("behaviorisme", r"behaviou?risme"),
+    ("cognitivisme", r"cognitivisme"),
+    ("psychanalyse", r"psychanalyse"),
+    ("structuralisme", r"structuralisme"),
+    ("fonctionnalisme", r"fonctionnalisme"),
+    ("gestalt / théorie de la forme", r"gestaltheorie|gestalt\s*th[ée]orie|th[ée]orie\s+de\s+la\s+forme"),
+    ("humanisme", r"humanisme"),
+    ("constructivisme", r"constructivisme"),
+    ("socioconstructivisme", r"socioconstructivisme"),
+    ("connexionnisme", r"connexionnisme"),
+    ("phénoménologie", r"ph[ée]nom[ée]nologie"),
+    ("cognitivo-comportemental (TCC)", r"th[ée]rapie\s+cognitivo[\s-]comportementale|TCC"),
+    ("éclectisme", r"[ée]clectisme"),
+    ("natifisme / innéisme", r"inn[ée]isme|natifisme|nativisme"),
+    ("empirisme", r"empirisme"),
+    ("maturationnisme", r"maturationnisme"),
+    ("psychologie du développement", r"psychologie\s+du\s+d[ée]veloppement"),
+    ("psychologie cognitive", r"psychologie\s+cognitive"),
+    ("psychologie sociale", r"psychologie\s+sociale"),
+    ("psychophysique", r"psychophysique"),
+    ("psychothérapie institutionnelle", r"psychoth[ée]rapie\s+institutionnelle"),
+]
+
+RE_DEFINITION = re.compile(
+    r"^\s*(?:[-•*–]\s*)?"
+    r"(?P<terme>[A-ZÀ-ÿ][\wÀ-ÿ'’()\- ]{2,60}?)"
+    r"\s*(?::|—|–)\s*(?P<def>.{15,400})\s*$")
+# Définition en prose : « Un délire est une interprétation erronée… »
+RE_DEFINITION_EST = re.compile(
+    r"^\s*(?:[-•*–]\s*)?(?:Un|Une|Le|La|Les|L')\s+"
+    r"(?P<terme>[a-zà-ÿ][\wÀ-ÿ'’()\- ]{2,60}?)"
+    r"\s+est\s+(?:un|une|le|la|l'|du|de la|de l')\s+"
+    r"(?P<def>.{15,300})\s*$")
+# titres de CM / pages, à exclure des définitions
+RE_TITRE_CM = re.compile(r"^(?:cm|cours|chapitre|partie|seance|séance)\s*"
+                         r"[\d¹²³°#]?", re.IGNORECASE)
+RE_NOTION = re.compile(
+    r"\b(?:notions?|concepts?)\s+(?:de la|du|des|de l'|d'|de)\s*"
+    r"([A-ZÀ-ÿa-zà-ÿ][\wÀ-ÿ'’\-]*(?:\s+[\wÀ-ÿ'’\-]+){0,3})",
+    re.UNICODE | re.IGNORECASE)
+RE_THEORIE = re.compile(
+    r"\b(?:th[ée]ories?|lois?|mod[èe]les?|effets?|"
+    r"principes?|stades?)\s+(?:de la|du|des|de l'|d'|de)\s*"
+    r"([A-ZÀ-ÿa-zà-ÿ][\wÀ-ÿ'’\-]*(?:\s+[\wÀ-ÿ'’\-]+){0,3})",
+    re.UNICODE | re.IGNORECASE)
+
+# mots trop vides pour constituer une notion/théorie à eux seuls
+_MOTS_CREUX = {
+    "la", "le", "les", "un", "une", "des", "du", "cette", "ce", "ces",
+    "son", "sa", "ses", "leur", "leurs", "plusieurs", "chaque", "tout",
+    "toute", "tous", "toutes", "même", "autre", "autres", "nouveau",
+}
+# mots de liaison à retirer en fin de capture
+_LIAISONS_FIN = {
+    "chez", "et", "ou", "de", "du", "des", "la", "le", "les", "un", "une",
+    "à", "aux", "au", "dans", "sur", "pour", "par", "avec", "en", "sous",
+    "entre", "vers", "dont", "que", "qui",
+}
+
+
+def _nettoyer_capture(s):
+    mots = s.strip(" ,.;:").split()
+    while mots and mots[-1].lower() in _LIAISONS_FIN:
+        mots.pop()
+    if not mots or mots[-1].lower() in _MOTS_CREUX:
+        return None
+    return mots[0][0].upper() + mots[0][1:] + (
+        " " + " ".join(mots[1:]) if len(mots) > 1 else "")
+
+MAX_PAR_CATEGORIE = 40
+
+
+def _sans_accents(s):
+    return "".join(c for c in unicodedata.normalize("NFKD", s)
+                   if not unicodedata.combining(c))
+
+
+def _dedupe(seq):
+    vus, res = set(), []
+    for x in seq:
+        cle = _sans_accents((x[0] if isinstance(x, tuple) else x).casefold())
+        if cle not in vus and len(cle) > 2:
+            vus.add(cle)
+            res.append(x)
+    return res
+
+
+def analyser(texte, auteurs_supplementaires=()):
+    """Retourne {'notions': [...], 'definitions': [(terme, def)],
+    'theories': [...], 'auteurs': [...], 'courants': [...]}."""
+    texte_n = _sans_accents(texte.lower())
+    definitions, notions, theories = [], [], []
+
+    for ligne in texte.splitlines():
+        m = RE_DEFINITION.match(ligne)
+        if not m:
+            m2 = RE_DEFINITION_EST.match(ligne.strip())
+            if m2:
+                terme = m2.group("terme").strip()
+                terme = terme[0].upper() + terme[1:]
+                d = re.sub(r"\s+", " ", m2.group("def").strip())
+                if 2 <= len(terme) <= 60 and len(d) >= 15:
+                    definitions.append((terme, d))
+            continue
+        terme = m.group("terme").strip()
+        d = re.sub(r"\s+", " ", m.group("def").strip())
+        # filtre les faux positifs (titre de page, ligne de tableau)
+        if (2 <= len(terme) <= 60 and len(d) >= 15
+                and not RE_TITRE_CM.match(terme)):
+            definitions.append((terme, d))
+
+    for m in RE_NOTION.finditer(texte):
+        n = _nettoyer_capture(m.group(1))
+        if n:
+            notions.append(n)
+    for m in RE_THEORIE.finditer(texte):
+        t = _nettoyer_capture(m.group(1))
+        if t:
+            theories.append(t)
+
+    auteurs = []
+    for nom in list(AUTEURS_CONNUS) + list(auteurs_supplementaires):
+        motif = r"\b" + re.escape(_sans_accents(nom.lower())) + r"\b"
+        if re.search(motif, texte_n):
+            auteurs.append(nom)
+
+    courants = []
+    for libelle, motif in COURANTS:
+        if re.search(motif, texte_n):
+            courants.append(libelle)
+
+    return {
+        "notions": _dedupe(notions)[:MAX_PAR_CATEGORIE],
+        "definitions": _dedupe(definitions)[:MAX_PAR_CATEGORIE],
+        "theories": _dedupe(theories)[:MAX_PAR_CATEGORIE],
+        "auteurs": _dedupe(auteurs)[:MAX_PAR_CATEGORIE],
+        "courants": _dedupe(courants)[:MAX_PAR_CATEGORIE],
+    }
+
+
+if __name__ == "__main__":
+    demo = """Histoire de la psychologie
+Wundt : fondateur du premier laboratoire de psychologie en 1879.
+Pavlov — conditionnement classique chez le chien.
+La théorie de l'évolution influence le fonctionnalisme.
+Le béhaviorisme de Skinner et le constructivisme de Piaget.
+Notion de zone proximale de développement chez Vygotsky.
+"""
+    import json
+    print(json.dumps(analyser(demo), ensure_ascii=False, indent=2))

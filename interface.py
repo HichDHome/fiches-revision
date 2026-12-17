@@ -340,7 +340,6 @@ class PsychodataApp(tk.Tk):
         self.progression.pack(fill="x", side="bottom")
 
         self._onglet_assistant()
-        self._onglet_pdf()
         self._onglet_psychodata()
         self._onglet_memoire()
         self._onglet_editeur()
@@ -371,9 +370,35 @@ class PsychodataApp(tk.Tk):
         onglet = ttk.Frame(self.notebook, padding=8)
         self.notebook.add(onglet, text="  Fiche  ")
 
+        # ---- cours (PDF) : extraction + options, intégré à la fiche
+        pdf = ttk.LabelFrame(
+            onglet, text="Cours (PDF) — extraire puis générer la fiche",
+            padding=6)
+        pdf.pack(fill="x")
+        r_pdf = ttk.Frame(pdf); r_pdf.pack(fill="x", pady=2)
+        ttk.Button(r_pdf, text="Choisir un PDF de cours…",
+                   command=self._choisir_pdf).pack(side="left")
+        self.chemin_pdf = tk.StringVar(value="")
+        ttk.Label(r_pdf, textvariable=self.chemin_pdf, foreground="#555"
+                  ).pack(side="left", padx=8)
+        r_opt = ttk.Frame(pdf); r_opt.pack(fill="x", pady=2)
+        ttk.Label(r_opt, text="Extraire :").pack(side="left")
+        self.cases_extraction = {}
+        for cat in ("notions", "définitions", "théories", "auteurs",
+                    "courants de psychologie"):
+            var = tk.BooleanVar(value=True)
+            ttk.Checkbutton(r_opt, text=cat, variable=var).pack(side="left",
+                                                               padx=3)
+            self.cases_extraction[cat] = var
+        ttk.Button(r_opt, text="Extraire et remplir la fiche",
+                   command=self._extraire_et_remplir).pack(side="left",
+                                                           padx=(10, 4))
+        ttk.Button(r_opt, text="Voir / enregistrer le texte",
+                   command=self._sauver_texte).pack(side="left")
+
         # ---- en-tête de fiche
         ent = ttk.LabelFrame(onglet, text="En-tête de la fiche", padding=6)
-        ent.pack(fill="x")
+        ent.pack(fill="x", pady=(6, 0))
         r1 = ttk.Frame(ent); r1.pack(fill="x", pady=2)
         ttk.Label(r1, text="Titre :", width=14).pack(side="left")
         self.f_titre = tk.StringVar()
@@ -394,19 +419,13 @@ class PsychodataApp(tk.Tk):
                   text="(classe automatiquement les connaissances de la "
                        "fiche dans cette UE)").pack(side="left", padx=6)
 
-        # ---- méta
-        met = ttk.LabelFrame(onglet, text="Repères (méta)", padding=6)
+        # ---- repères
+        met = ttk.LabelFrame(onglet, text="Repères", padding=6)
         met.pack(fill="x", pady=4)
-        self.f_meta_lignes = []
-        for i in range(3):
-            r = ttk.Frame(met); r.pack(fill="x", pady=1)
-            cle = tk.StringVar()
-            val = tk.StringVar()
-            ttk.Entry(r, textvariable=cle, width=20).pack(side="left")
-            ttk.Label(r, text=":").pack(side="left", padx=2)
-            ttk.Entry(r, textvariable=val).pack(
-                side="left", fill="x", expand=True)
-            self.f_meta_lignes.append((cle, val))
+        r = ttk.Frame(met); r.pack(fill="x", pady=1)
+        ttk.Label(r, text="N° CM / Séance :", width=14).pack(side="left")
+        self.f_numero = tk.StringVar()
+        ttk.Entry(r, textvariable=self.f_numero, width=20).pack(side="left")
 
         # ---- sections
         sec = ttk.LabelFrame(
@@ -485,27 +504,18 @@ class PsychodataApp(tk.Tk):
         self.f_sous_titre.set(d.get("sous_titre", ""))
         self.f_ue.set(d.get("ue", "Général"))
         self._maj_ues_assistant()
-        meta = list(d.get("meta", {}).items()) + [("", "")] * \
-            max(0, 3 - len(d.get("meta", {})))
-        for i, (cle, val) in enumerate(self.f_meta_lignes):
-            if i < len(meta):
-                cle.set(meta[i][0]); val.set(meta[i][1])
-            else:
-                cle.set(""); val.set("")
+        self.f_numero.set(d.get("meta", {}).get("N° CM / Séance", ""))
         self._maj_arbre_sections()
 
     def _formulaire_vers_data(self):
-        meta = {}
-        for cle, val in self.f_meta_lignes:
-            if cle.get().strip():
-                meta[cle.get().strip()] = val.get().strip()
+        numero = self.f_numero.get().strip()
+        if numero:
+            self.data["meta"] = {"N° CM / Séance": numero}
+        elif "meta" in self.data:
+            del self.data["meta"]
         self.data["titre"] = self.f_titre.get().strip()
         self.data["sous_titre"] = self.f_sous_titre.get().strip()
         self.data["ue"] = self.f_ue.get().strip() or "Général"
-        if meta:
-            self.data["meta"] = meta
-        elif "meta" in self.data:
-            del self.data["meta"]
 
     def _maj_arbre_sections(self):
         for i in self.arbre_sections.get_children():
@@ -609,28 +619,7 @@ class PsychodataApp(tk.Tk):
         self.statut.set("JSON appliqué à la fiche.")
 
     # ------------------------------------------------------------- Onglet 2
-    def _onglet_pdf(self):
-        onglet = ttk.Frame(self.notebook, padding=8)
-        self.notebook.add(onglet, text="  Cours (PDF)  ")
-
-        haut = ttk.Frame(onglet)
-        haut.pack(fill="x")
-        ttk.Button(haut, text="Choisir un PDF de cours…",
-                   command=self._choisir_pdf).pack(side="left")
-        self.chemin_pdf = tk.StringVar(value="")
-        ttk.Label(haut, textvariable=self.chemin_pdf, foreground="#555"
-                  ).pack(side="left", padx=8)
-
-        ttk.Label(onglet, text="Texte extrait :"
-                  ).pack(anchor="w", pady=(8, 2))
-        self.pdf_zone = self._zone_texte(onglet)
-
-        bas = ttk.Frame(onglet)
-        bas.pack(fill="x", pady=8)
-        ttk.Button(bas, text="Enregistrer le texte (.txt)",
-                   command=self._sauver_texte).pack(side="left")
-
-    # ------------------------------------------------------------- Onglet 3
+    # ------------------------------------------------------------- Onglet 2
     def _onglet_psychodata(self):
         onglet = ttk.Frame(self.notebook, padding=8)
         self.notebook.add(onglet, text="  Psychodata  ")
@@ -666,21 +655,28 @@ class PsychodataApp(tk.Tk):
 
     # ------------------------------------------------------------- Onglet 4
     def _onglet_memoire(self):
+        """Mémoire = glossaire (par lettre) + historique des fiches."""
         onglet = ttk.Frame(self.notebook, padding=8)
         self.notebook.add(onglet, text="  Mémoire  ")
 
-        haut = ttk.Frame(onglet)
-        haut.pack(fill="x")
-        ttk.Button(haut, text="Rafraîchir", command=self._afficher_memoire
-                   ).pack(side="left")
-        ttk.Label(haut, text="Terme :").pack(side="left", padx=(14, 2))
-        self.terme_var = tk.StringVar()
-        champ = ttk.Entry(haut, textvariable=self.terme_var, width=28)
-        champ.pack(side="left")
-        champ.bind("<Return>", lambda e: self._voir_terme())
-        ttk.Button(haut, text="Voir", command=self._voir_terme).pack(side="left")
-        ttk.Button(haut, text="Glossaire (par lettre)…",
-                   command=self._ouvrir_glossaire).pack(side="left", padx=(8, 0))
+        try:
+            import glossaire_gui
+            cadre = ttk.LabelFrame(
+                onglet, text="Glossaire appris — classé par lettre",
+                padding=4)
+            cadre.pack(fill="both", expand=True)
+            glossaire_gui.GlossaireFrame(cadre).pack(fill="both",
+                                                     expand=True)
+        except Exception as exc:
+            ttk.Label(onglet, foreground="#a33",
+                      text=f"Glossaire indisponible : {exc}"
+                      ).pack(anchor="w")
+
+        journal = ttk.LabelFrame(onglet, text="Historique des fiches",
+                                 padding=4)
+        journal.pack(fill="x", side="bottom")
+        self.memoire_zone = self._zone_texte(journal, hauteur=7)
+        self._afficher_memoire()
 
     def _ouvrir_glossaire(self):
         """Ouvre la fenêtre de consultation du glossaire (par lettre)."""
@@ -691,9 +687,6 @@ class PsychodataApp(tk.Tk):
         subprocess.Popen([exe, os.path.join(DOSSIER, "glossaire_gui.py")],
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW",
                                                0))
-
-        self.memoire_zone = self._zone_texte(onglet)
-        self._afficher_memoire()
 
     # ------------------------------------------------------------- Onglet 5
     def _onglet_editeur(self):
@@ -1089,23 +1082,109 @@ class PsychodataApp(tk.Tk):
         if not chemin:
             return
         self.chemin_pdf.set(chemin)
+        self._chemin_pdf_courant = chemin
+        self._texte_extrait = None
+        self.statut.set("PDF choisi — cliquez « Extraire et remplir la fiche ».")
+
+    def _extraire_et_remplir(self):
+        """Extrait le texte du PDF choisi (barre de progression), analyse
+        les notions/définitions/théories/auteurs/courants cochés, puis
+        remplit les sections de la fiche."""
+        chemin = getattr(self, "_chemin_pdf_courant", "")
+        if not chemin:
+            messagebox.showinfo(
+                "Aucun PDF", "Choisissez d'abord un PDF de cours.")
+            return
         self.statut.set("Extraction du texte…")
+        self.demarrer_progression()
+        self.btn_generer.configure(state="disabled")
 
         def progression(msg):
             self.after(0, lambda: self.statut.set(msg))
 
         def apres(res, erreur):
+            self.arreter_progression()
+            self.btn_generer.configure(state="normal")
             if erreur:
                 messagebox.showerror("Erreur d'extraction", erreur)
                 self.statut.set("Échec de l'extraction.")
                 return
-            self.pdf_zone.delete("1.0", "end")
-            self.pdf_zone.insert("1.0", res)
+            self._texte_extrait = res
             self.statut.set(f"Texte extrait ({len(res)} caractères) : "
                             f"{os.path.basename(chemin)}")
+            self._remplir_sections_depuis_texte(res)
 
         lancer_dans_thread(
             lambda: self._extraire_travail(chemin, progression), apres)
+
+    def _remplir_sections_depuis_texte(self, texte):
+        """Analyse le texte et construit les sections de la fiche."""
+        import analyser_cours
+        auteurs_connus = []
+        try:
+            import memoire
+            m = memoire.charger()
+            auteurs_connus = [e["nom"] for e in m.get("auteurs", {}).values()]
+        except Exception:
+            pass
+        res = analyser_cours.analyser(texte, auteurs_connus)
+        cases = self.cases_extraction
+        auto_titres = {"Concepts et notions clés",
+                       "Notions et concepts clés", "Définitions",
+                       "Théories, lois et modèles", "Auteurs et courants"}
+        # retire les sections auto précédentes ( garde les sections manuelles )
+        for face in ("recto", "verso"):
+            self.data[face] = [s for s in self.data.get(face, [])
+                               if s.get("titre") not in auto_titres]
+
+        recto, verso = [], []
+        if cases["notions"].get() and res["notions"]:
+            recto.append({"type": "liste", "titre": "Concepts et notions clés",
+                          "items": [{"terme": n, "detail": ""}
+                                    for n in res["notions"]]})
+        if cases["définitions"].get() and res["definitions"]:
+            recto.append({"type": "table", "titre": "Définitions",
+                          "colonnes": ["Terme", "Définition"],
+                          "lignes": [[t, d] for t, d in res["definitions"]]})
+        if cases["théories"].get() and res["theories"]:
+            verso.append({"type": "table", "titre": "Théories, lois et modèles",
+                          "colonnes": ["Théorie / Modèle", "Objet"],
+                          "lignes": [[t, ""] for t in res["theories"]]})
+        if (cases["auteurs"].get() or cases["courants de psychologie"].get()) \
+                and (res["auteurs"] or res["courants"]):
+            lignes = [[a, ""] for a in res["auteurs"]] \
+                + [[c, ""] for c in res["courants"]]
+            verso.append({"type": "table", "titre": "Auteurs et courants",
+                          "colonnes": ["Auteur / Courant", "Apport"],
+                          "lignes": lignes})
+
+        n = 1
+        for s in recto:
+            s["face"] = "recto"
+            s["numero"] = n
+            n += 1
+        self.data["recto"] = recto + self.data.get("recto", [])
+        n = 1
+        for s in verso:
+            s["face"] = "verso"
+            s["numero"] = n
+            n += 1
+        self.data["verso"] = verso + self.data.get("verso", [])
+
+        if not self.f_titre.get().strip():
+            self.f_titre.set(os.path.splitext(
+                os.path.basename(self._chemin_pdf_courant))[0])
+        self._formulaire_vers_data()
+        self._maj_arbre_sections()
+        total = sum(len(res[k]) for k in ("notions", "theories", "auteurs",
+                                          "courants")) \
+            + len(res["definitions"])
+        self.journal_fiche.set(
+            f"Extraction : {len(res['definitions'])} définitions, "
+            f"{len(res['notions'])} notions, {len(res['theories'])} "
+            f"théories, {len(res['auteurs'])} auteurs, "
+            f"{len(res['courants'])} courants — éditez puis générez.")
+        self.statut.set(f"Fiche remplie ({total} éléments détectés).")
 
     def _extraire_travail(self, chemin, ocr_progression=None):
         """Extraction PyMuPDF (pypdf en repli) ; si le PDF est scanné
@@ -1142,23 +1221,38 @@ class PsychodataApp(tk.Tk):
         return "\n\n===== PAGE =====\n\n".join(texte_pages)
 
     def _sauver_texte(self):
-        contenu = self.pdf_zone.get("1.0", "end").strip()
+        contenu = getattr(self, "_texte_extrait", None)
         if not contenu:
-            messagebox.showinfo("Rien à enregistrer", "Aucun texte extrait.")
+            messagebox.showinfo(
+                "Rien à afficher",
+                "Choisissez un PDF et lancez d'abord l'extraction.")
             return
-        try:
-            import parametres
-            dossier = parametres.dossier_cours()
-        except Exception:
-            dossier = None
-        chemin = filedialog.asksaveasfilename(
-            defaultextension=".txt", initialfile="cours.txt",
-            initialdir=dossier,
-            filetypes=[("Texte", "*.txt")])
-        if chemin:
-            with open(chemin, "w", encoding="utf-8") as f:
-                f.write(contenu)
-            self.statut.set(f"Texte enregistré : {chemin}")
+        fenetre = tk.Toplevel(self)
+        fenetre.title("Texte extrait du PDF")
+        fenetre.geometry("760x520")
+        zone = scrolledtext.ScrolledText(fenetre, wrap="word",
+                                         font=("Consolas", 9))
+        zone.pack(fill="both", expand=True, padx=6, pady=6)
+        zone.insert("1.0", contenu)
+
+        def enregistrer():
+            try:
+                import parametres
+                dossier = parametres.dossier_cours()
+            except Exception:
+                dossier = None
+            chemin = filedialog.asksaveasfilename(
+                defaultextension=".txt", initialfile="cours.txt",
+                initialdir=dossier, filetypes=[("Texte", "*.txt")])
+            if chemin:
+                with open(chemin, "w", encoding="utf-8") as f:
+                    f.write(zone.get("1.0", "end").strip())
+                self.statut.set(f"Texte enregistré : {chemin}")
+
+        barre = ttk.Frame(fenetre, padding=6)
+        barre.pack(fill="x")
+        ttk.Button(barre, text="Enregistrer le texte (.txt)",
+                   command=enregistrer).pack(side="right")
 
 
     def _rechercher(self):
@@ -1217,23 +1311,8 @@ class PsychodataApp(tk.Tk):
             self.memoire_zone.insert("1.0", f"Erreur : {e}")
 
     def _voir_terme(self):
-        terme = self.terme_var.get().strip().lower()
-        if not terme:
-            return
-        try:
-            import memoire
-            m = memoire.charger()
-            e = m["glossaire"].get(terme)
-            self.memoire_zone.delete("1.0", "end")
-            if e:
-                self.memoire_zone.insert(
-                    "1.0", json.dumps(e, ensure_ascii=False, indent=2))
-            else:
-                self.memoire_zone.insert(
-                    "1.0", f"terme inconnu : {terme}\n"
-                           f"({len(m['glossaire'])} termes connus)")
-        except Exception as ex:
-            messagebox.showerror("Erreur", str(ex))
+        """(Conservé : recherche ponctuelle d'un terme via le glossaire.)"""
+        pass
 
 
 if __name__ == "__main__":
