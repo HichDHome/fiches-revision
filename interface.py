@@ -72,18 +72,32 @@ MODELE_JSON = """{
 
 
 def lancer_dans_thread(fn, apres=None):
-    """Exécute fn en arrière-plan, puis apres(resultat) dans l'interface."""
+    """Exécute fn en arrière-plan, puis apres(resultat) dans l'interface.
+    La barre de progression est activée pendant l'opération."""
     def travail():
+        if racine is not None:
+            racine.after(0, racine.demarrer_progression)
         try:
             res = fn()
             erreur = None
         except Exception as e:            # noqa
             res = None
             erreur = "".join(traceback.format_exc())
-        if apres:
-            racine.after(0, lambda: apres(res, erreur))
+
+        def rappeler():
+            if apres:
+                apres(res, erreur)
+            racine.arreter_progression()
+
+        if racine is not None:
+            racine.after(0, rappeler)
     t = threading.Thread(target=travail, daemon=True)
     t.start()
+
+
+# Référence à la fenêtre principale, fixée par PsychodataApp.__init__ ;
+# utilisée par lancer_dans_thread pour rappeler l'interface depuis un thread.
+racine = None
 
 
 def ocr_pymupdf(doc, progression=None, dpi=200):
@@ -291,6 +305,9 @@ class PsychodataApp(tk.Tk):
         self.geometry("980x680")
         self.minsize(860, 600)
 
+        global racine
+        racine = self
+
         self.chemin_json = None
         self.data = json.loads(MODELE_JSON)
         self._construire_ui()
@@ -305,6 +322,11 @@ class PsychodataApp(tk.Tk):
                           anchor="w", padding=(6, 3))
         barre.pack(fill="x", side="bottom")
 
+        # Barre de progression (opérations longues : extraction, OCR, génération)
+        self.progression = ttk.Progressbar(self, mode="indeterminate",
+                                           maximum=100)
+        self.progression.pack(fill="x", side="bottom")
+
         self._onglet_assistant()
         self._onglet_pdf()
         self._onglet_psychodata()
@@ -313,6 +335,17 @@ class PsychodataApp(tk.Tk):
         self._onglet_json()
         self.notebook.bind("<<NotebookTabChanged>>", self._sync_onglets)
         self._remplir_formulaire()
+
+    def demarrer_progression(self):
+        """Anime la barre de progression (opération longue en cours)."""
+        self.progression.start(12)
+
+    def arreter_progression(self):
+        """Arrête et vide la barre de progression."""
+        try:
+            self.progression.stop()
+        except tk.TclError:
+            pass    # fenêtre déjà fermée
 
     def _zone_texte(self, parent, hauteur=18):
         zone = scrolledtext.ScrolledText(parent, wrap="word", height=hauteur,
@@ -1169,11 +1202,6 @@ class PsychodataApp(tk.Tk):
                            f"({len(m['glossaire'])} termes connus)")
         except Exception as ex:
             messagebox.showerror("Erreur", str(ex))
-
-
-if __name__ == "__main__":
-    app = PsychodataApp()
-    app.mainloop()
 
 
 if __name__ == "__main__":
