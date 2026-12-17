@@ -679,6 +679,18 @@ class PsychodataApp(tk.Tk):
         champ.pack(side="left")
         champ.bind("<Return>", lambda e: self._voir_terme())
         ttk.Button(haut, text="Voir", command=self._voir_terme).pack(side="left")
+        ttk.Button(haut, text="Glossaire (par lettre)…",
+                   command=self._ouvrir_glossaire).pack(side="left", padx=(8, 0))
+
+    def _ouvrir_glossaire(self):
+        """Ouvre la fenêtre de consultation du glossaire (par lettre)."""
+        import subprocess
+        exe = os.path.join(os.path.dirname(sys.executable),
+                           "pythonw.exe") if sys.executable.endswith(
+                               "python.exe") else sys.executable
+        subprocess.Popen([exe, os.path.join(DOSSIER, "glossaire_gui.py")],
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW",
+                                               0))
 
         self.memoire_zone = self._zone_texte(onglet)
         self._afficher_memoire()
