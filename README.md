@@ -110,7 +110,7 @@ OpenStax (manuels libres). Tout ce qui a une API ouverte peut être branché.
 
 ### memoire.py — l'apprentissage entre les fiches
 
-Chaque génération enrichit `memoire_psychodata.json` :
+Chaque génération enrichit la base locale `%LOCALAPPDATA%\Psychodata\memoire_psychodata.json` — hors du dépôt git, jamais versionnée (contenu dérivé des cours, sous copyright) :
 
 - **glossaire cumulé** : les définitions de chaque fiche sont mémorisées et
   dédupliquées ; une définition retrouvée identique est « confirmée » (fiabilité ↑) ;

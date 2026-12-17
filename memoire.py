@@ -24,13 +24,38 @@ import subprocess
 import sys
 from datetime import date
 
-FICHIER_MEMOIRE = "memoire_psychodata.json"
+# La base de données vit en dehors du dépôt git et de tout projet lié
+# (Ziskbit, skins...) : %LOCALAPPDATA%\Psychodata — jamais versionnée,
+# jamais publique (contenu dérivé des cours, sous copyright).
+DOSSIER_DONNEES = os.path.join(
+    os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Psychodata")
+FICHIER_MEMOIRE = os.path.join(DOSSIER_DONNEES, "memoire_psychodata.json")
+# anciens emplacements, pour migration automatique
+_CHEMINS_LEGACY = (
+    os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                 "memoire_psychodata.json"),
+    "memoire_psychodata.json",
+)
 DOSSIER_RAINMETER = os.path.expanduser(
     "~").replace("\\", "/") + "/Documents/Rainmeter/Skins/Psychodata/@Resources"
 
 
+def _migrer_vers_local():
+    """Déplace une base héritée d'un ancien emplacement vers LOCALAPPDATA."""
+    if os.path.exists(FICHIER_MEMOIRE):
+        return
+    for ancien in _CHEMINS_LEGACY:
+        if os.path.exists(ancien):
+            os.makedirs(DOSSIER_DONNEES, exist_ok=True)
+            with open(ancien, encoding="utf-8") as f:
+                contenu = f.read()
+            with open(FICHIER_MEMOIRE, "w", encoding="utf-8") as f:
+                f.write(contenu)
+            break
+
 
 def charger():
+    _migrer_vers_local()
     if os.path.exists(FICHIER_MEMOIRE):
         with open(FICHIER_MEMOIRE, encoding="utf-8") as f:
             return json.load(f)
@@ -39,6 +64,7 @@ def charger():
 
 
 def sauvegarder(m):
+    os.makedirs(DOSSIER_DONNEES, exist_ok=True)
     with open(FICHIER_MEMOIRE, "w", encoding="utf-8") as f:
         json.dump(m, f, ensure_ascii=False, indent=2)
 
