@@ -26,15 +26,37 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
 # ----------------------------------------------------------------------------
-# Palette (modifiable ici)
+# Palette — déduite du modèle CM2 Psychopatho (PDF original)
 # ----------------------------------------------------------------------------
-BAND = "1F3A5F"       # bandeau de titre de section
-BAND_SUB = "C9D3E0"   # sous-titre dans le bandeau
-ACCENT = "8A1C1C"     # accents ("Attention", filets)
-ROW_ALT = "EFF2F6"    # lignes alternées
-META_BG = "F5F5F0"    # encadré méta
-ATTN_BG = "FBEFEF"    # encadré attention
-GRID = "9AA3AD"       # grille des tableaux
+TITRE_INK = "142640"      # titre principal (bleu nuit, sur fond blanc)
+TEXTE = "212121"          # texte courant
+META_BG = "E8EFF5"        # étiquettes de l'encadré méta (gris-bleu clair)
+GRID = "B5B5B5"           # grille fine des tableaux
+GRIS_ITAL = "6E6E6E"      # sous-titres italic hors bandeau, notes
+BAND_SUB = "D9E2EC"       # sous-titre italic dans les bandeaux colorés
+ATTN_C = "C01E2D"         # « Attention particulière » (rouge)
+
+# Code couleur des sections, par numéro (extrait du modèle) :
+COULEURS_SECTIONS = {
+    1: "7B4A21",   # concepts et notions clés   — brun
+    2: "C01E2D",   # définitions                — rouge
+    3: "2E7D32",   # auteurs & figures          — vert
+    4: "1F6FCB",   # dates importantes          — bleu
+    5: "1F6FCB",   # schémas (processus)        — bleu
+    6: "711CA8",   # schémas (étapes)           — violet
+    7: "C01E2D",   # structure / étude de cas   — rouge
+    8: "E86A17",   # précautions & pièges       — orange
+}
+COULEUR_DEFAUT = "1F3A5F"  # section sans numéro connu
+
+
+def couleur_section(sec):
+    """Couleur d'une section : clé « couleur » du JSON, sinon le code du
+    modèle par numéro."""
+    c = sec.get("couleur")
+    if c:
+        return str(c).lstrip("#").upper()
+    return COULEURS_SECTIONS.get(sec.get("numero"), COULEUR_DEFAUT)
 
 A5_W, A5_H = Cm(14.8), Cm(21.0)
 FS = 7.5  # taille de base, ajustée par generate()
@@ -88,11 +110,15 @@ def set_cell_margins(table, top=22, bottom=22, left=55, right=55):
 
 def para(cell_or_doc, text, size, bold=False, color=None, align=None,
          space_after=2, italic=False, first=False):
-    if hasattr(cell_or_doc, "paragraphs") and not first:
-        p = cell_or_doc.add_paragraph()
+    if hasattr(cell_or_doc, "paragraphs"):
+        # « first » réutilise le premier paragraphe existant (cellules) ;
+        # sur un document vide (ou s'il n'y en a pas), on en ajoute un.
+        if first and cell_or_doc.paragraphs:
+            p = cell_or_doc.paragraphs[0]
+        else:
+            p = cell_or_doc.add_paragraph()
     else:
-        p = cell_or_doc.paragraphs[0] if hasattr(cell_or_doc, "paragraphs") \
-            else cell_or_doc.add_paragraph()
+        p = cell_or_doc.add_paragraph()
     run = p.add_run(text)
     run.font.size = Pt(size)
     run.font.bold = bold
@@ -112,20 +138,13 @@ def para(cell_or_doc, text, size, bold=False, color=None, align=None,
 # Blocs de fiche
 # ----------------------------------------------------------------------------
 def header_band(doc, titre, sous_titre, width_cm, new_page=False):
-    t = doc.add_table(rows=1, cols=2)
-    t.alignment = WD_TABLE_ALIGNMENT.CENTER
-    t.autofit = False
-    t.columns[0].width = Cm(width_cm * 0.60)
-    t.columns[1].width = Cm(width_cm * 0.40)
-    c1, c2 = t.rows[0].cells
-    c1.width, c2.width = Cm(width_cm * 0.60), Cm(width_cm * 0.40)
-    shade(c1, BAND); shade(c2, BAND)
-    para(c1, titre, FS + 3, bold=True, color="FFFFFF", first=True)
+    """Titre du cours : bleu nuit sur fond blanc (pas de bandeau, modèle)."""
+    para(doc, titre, FS + 4.5, bold=True, color=TITRE_INK,
+         align=WD_ALIGN_PARAGRAPH.CENTER, space_after=1)
     if sous_titre:
-        para(c2, sous_titre, FS, color=BAND_SUB, align=WD_ALIGN_PARAGRAPH.RIGHT,
-             first=True)
-    set_cell_margins(t)
-    spacer(doc, 1.5)
+        para(doc, sous_titre, FS + 2, bold=True, color=TITRE_INK,
+             align=WD_ALIGN_PARAGRAPH.CENTER, space_after=2)
+    spacer(doc, 2)
 
 
 def meta_block(doc, meta, width_cm):
@@ -135,7 +154,7 @@ def meta_block(doc, meta, width_cm):
     for i, (k, v) in enumerate(meta.items()):
         ck, cv = t.rows[i].cells
         ck.width, cv.width = w1, w2
-        shade(ck, META_BG); shade(cv, META_BG)
+        shade(ck, META_BG)          # étiquette gris-bleu clair, valeur blanche
         para(ck, k, FS, bold=True, first=True)
         para(cv, v, FS, first=True)
         for c in (ck, cv):
@@ -144,17 +163,17 @@ def meta_block(doc, meta, width_cm):
     spacer(doc, 2.5)
 
 
-def section_header(doc, num, titre, sous_titre, width_cm):
+def section_header(doc, num, titre, sous_titre, width_cm, couleur):
     t = doc.add_table(rows=1, cols=2)
     t.autofit = False
     w1, w2 = Cm(width_cm * 0.62), Cm(width_cm * 0.38)
     c1, c2 = t.rows[0].cells
     c1.width, c2.width = w1, w2
-    shade(c1, BAND); shade(c2, BAND)
+    shade(c1, couleur); shade(c2, couleur)
     para(c1, f"{num}. {titre.upper()}", FS + 1, bold=True, color="FFFFFF",
          first=True)
     if sous_titre:
-        para(c2, sous_titre, FS - 1, color=BAND_SUB,
+        para(c2, sous_titre, FS - 1, color=BAND_SUB, italic=True,
              align=WD_ALIGN_PARAGRAPH.RIGHT, first=True)
     set_cell_margins(t)
     spacer(doc, 1.5)
@@ -173,21 +192,24 @@ def spacer(doc, pts, page_break=False):
 
 
 def build_section(doc, sec, width_cm, base_fs):
+    couleur = couleur_section(sec)
     section_header(doc, sec.get("numero", "?"), sec.get("titre", ""),
-                   sec.get("sous_titre", ""), width_cm)
+                   sec.get("sous_titre", ""), width_cm, couleur)
     kind = sec.get("type", "liste")
 
     if kind == "liste":
         for item in sec.get("items", []):
             if isinstance(item, dict):
-                text = f"{item['terme']} : {item['detail']}"
                 p = para(doc, "", base_fs, space_after=1.5)
                 r = p.add_run(f"• {item['terme']} : ")
                 r.font.size, r.font.bold = Pt(base_fs), True
+                r.font.color.rgb = RGBColor.from_string(couleur)
                 r2 = p.add_run(item["detail"])
                 r2.font.size = Pt(base_fs)
+                r2.font.color.rgb = RGBColor.from_string(couleur)
             else:
-                p = para(doc, f"•  {item}", base_fs, space_after=0.5)
+                p = para(doc, f"•  {item}", base_fs, space_after=0.5,
+                         color=couleur)
             p.paragraph_format.left_indent = Cm(0.35)
             p.paragraph_format.first_line_indent = Cm(-0.35)
 
@@ -210,19 +232,22 @@ def build_section(doc, sec, width_cm, base_fs):
             for j, c in enumerate(cols):
                 cell = t.rows[0].cells[j]
                 cell.width = Cm(widths[j])
-                shade(cell, ROW_ALT)
-                para(cell, c, base_fs - 0.5, bold=True, first=True)
+                shade(cell, couleur)     # en-tête = couleur de la section
+                para(cell, c, base_fs - 0.5, bold=True, color="FFFFFF",
+                     first=True)
                 cell_borders(cell, sz=4)
             offset = 1
         for i, row in enumerate(rows):
             for j, val in enumerate(row):
                 cell = t.rows[i + offset].cells[j]
                 cell.width = Cm(widths[j])
-                if (i % 2) == 1:
-                    shade(cell, ROW_ALT)
-                para(cell, str(val), base_fs - 0.5, first=True)
+                para(cell, str(val), base_fs - 0.5, first=True,
+                     color=TEXTE)
                 cell_borders(cell, sz=4)
         set_cell_margins(t, top=10, bottom=10, left=45, right=45)
+        if sec.get("note"):
+            p = para(doc, sec["note"], base_fs - 0.5, italic=True,
+                     color=GRIS_ITAL, space_after=1)
 
     elif kind == "texte":
         for ptxt in sec.get("paragraphes", []):
@@ -232,16 +257,12 @@ def build_section(doc, sec, width_cm, base_fs):
 
 
 def attention_block(doc, texte, width_cm):
-    t = doc.add_table(rows=1, cols=1)
-    t.autofit = False
-    cell = t.rows[0].cells[0]
-    cell.width = Cm(width_cm)
-    shade(cell, ATTN_BG)
-    cell_borders(cell, color=ACCENT, sz=12)
-    para(cell, "ATTENTION PARTICULIÈRE", FS + 0.5, bold=True, color=ACCENT,
-         first=True)
-    para(cell, texte, FS - 1)
-    set_cell_margins(t, top=10, bottom=10, left=55, right=55)
+    """« Attention particulière » : triangle + titre rouge, corps italique
+    (pas d'encadré, comme le modèle)."""
+    para(doc, "▲  ATTENTION PARTICULIÈRE", FS + 0.5, bold=True,
+         color=ATTN_C, space_after=1)
+    p = para(doc, texte, FS - 1, italic=True, color=TEXTE)
+    p.paragraph_format.left_indent = Cm(0.5)
 
 
 # ----------------------------------------------------------------------------

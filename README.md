@@ -134,3 +134,59 @@ python generateur_docx.py ma_fiche.json
 # Mémoire : police suggérée 6.0 (fiches similaires)
 # Mémoire : +9 termes, 9 confirmés
 ```
+
+### parametres.py — préférences et dossiers (local, jamais versionné)
+
+`%LOCALAPPDATA%\Psychodata\parametres.json` : dossier des fiches (JSON + .docx),
+dossier des cours extraits, liste des UE, police par défaut. Modifiable dans
+l'interface (onglet **Éditeur UE → Options**) ou en CLI :
+
+```bash
+python parametres.py --dossier "D:\Mes\Fiches"
+```
+
+### Éditeur UE — classer et injecter
+
+L'onglet **Éditeur UE** de l'interface permet de :
+
+- **créer/supprimer des UE** (Unités d'enseignement) ;
+- **classer par UE** toutes les entrées de la mémoire : définitions, concepts
+  et auteurs importants, avec re-classement et suppression à la souris ;
+- **injecter des ressources** manuellement (définition, concept ou auteur
+  avec sa contribution) dans une UE donnée ;
+- préremplir le formulaire depuis les sources ouvertes (`psychodata.resume`,
+  ex. résumé Wikipedia) — vérifier puis « Injecter » ;
+- **configurer les dossiers** des fiches et des cours extraits.
+
+Les fiches JSON portent un champ `"ue"` : la génération enregistre
+automatiquement les connaissances de la fiche dans la bonne UE.
+
+### Bouton « Nouvelle fiche » dans le panneau Rainmeter
+
+La carte Mémoire du skin Psychodata a un second bouton **Nouvelle fiche ›**
+(teal) qui ouvre directement l'interface de génération.
+
+## Panneau de bureau Rainmeter « Psychodata »
+
+Psychodata dispose de son propre skin Rainmeter, à l'esthétique du skin principal
+(ZiskbitPanel) : panneau clair arrondi, cartes blanches, pastilles teintées,
+boutons colorés, police Segoe UI.
+
+**Installation** : copier `rainmeter/Psychodata/` dans `Documents\Rainmeter\Skins\`
+
+- `Psychodata.ini` — le panneau (carte Mémoire, recherche Wikipedia intégrée
+  avec résultats cliquables, glossaire appris, outils rapides)
+- `@Resources\Variables.inc` — couleurs, taille, requête de recherche par défaut
+- `@Resources\Stats.inc` — fourni vide (gabarit UTF-16) ; il est rempli
+  localement par `memoire.py` à chaque fiche générée et ne contient jamais
+  de données de cours versionnées
+- `@Resources\maj_skin.ps1` — recharge les stats puis rafraîchit le skin
+
+**Fonctionnement** : à chaque fiche générée, `generateur_docx.py` → `memoire.py`
+met à jour `Stats.inc` et rafraîchit le skin : le panneau affiche en temps réel
+le nombre de fiches, de termes, d'auteurs et les dernières définitions apprises.
+La recherche Wikipedia se tape directement dans le panneau (Entrée pour valider,
+3 résultats cliquables qui s'ouvrent dans le navigateur).
+
+Lancement : Rainmeter → Manage → Psychodata → Load, ou
+`python interface.py` (onglet Psychodata) pour l'écosystème complet.

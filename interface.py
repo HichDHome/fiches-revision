@@ -7,6 +7,8 @@ Onglets :
     2. Cours (PDF)  : extraire le texte d'un PDF de cours
     3. Psychodata   : rechercher dans les sources ouvertes
     4. Mémoire      : ce que le système a appris (glossaire, stats)
+    5. Éditeur UE   : classer par UE, injecter définitions/concepts/auteurs,
+                      options des dossiers
 
 Lancement :
     python interface.py
@@ -28,6 +30,7 @@ os.chdir(DOSSIER)
 MODELE_JSON = """{
   "titre": "CM N°X — Intitulé du cours",
   "sous_titre": "Sous-titre / thème",
+  "ue": "Général",
   "meta": {
     "Matière": "...",
     "N° CM / Séance": "...",
@@ -105,6 +108,7 @@ class PsychodataApp(tk.Tk):
         self._onglet_pdf()
         self._onglet_psychodata()
         self._onglet_memoire()
+        self._onglet_editeur()
 
         self.statut = tk.StringVar(value="Prêt.")
         barre = ttk.Label(self, textvariable=self.statut, relief="sunken",
@@ -148,7 +152,8 @@ class PsychodataApp(tk.Tk):
                                       command=self._generer)
         self.btn_generer.pack(side="left", padx=8)
         ttk.Button(bas, text="Ouvrir le dossier de sortie",
-                   command=lambda: os.startfile(DOSSIER)).pack(side="left")
+                   command=lambda: os.startfile(
+                       parametres.dossier_fiches())).pack(side="left")
 
         self.journal_fiche = tk.StringVar(value="")
         ttk.Label(onglet, textvariable=self.journal_fiche, foreground="#555"
@@ -229,6 +234,309 @@ class PsychodataApp(tk.Tk):
         self.memoire_zone = self._zone_texte(onglet)
         self._afficher_memoire()
 
+    # ------------------------------------------------------------- Onglet 5
+    def _onglet_editeur(self):
+        onglet = ttk.Frame(self.notebook, padding=8)
+        self.notebook.add(onglet, text="  Éditeur UE  ")
+
+        # ---- ligne 1 : gestion des UE
+        ligne_ue = ttk.LabelFrame(onglet, text="Unités d'enseignement (UE)",
+                                  padding=6)
+        ligne_ue.pack(fill="x")
+        ttk.Label(ligne_ue, text="UE :").pack(side="left")
+        self.ue_var = tk.StringVar()
+        self.ue_combo = ttk.Combobox(ligne_ue, textvariable=self.ue_var,
+                                     width=24, state="readonly",
+                                     postcommand=self._maj_ues)
+        self.ue_combo.pack(side="left", padx=4)
+        self.ue_combo.bind("<<ComboboxSelected>>",
+                           lambda e: self._afficher_ue())
+        self.nouvelle_ue_var = tk.StringVar()
+        champ_ue = ttk.Entry(ligne_ue, textvariable=self.nouvelle_ue_var,
+                             width=20)
+        champ_ue.pack(side="left", padx=(12, 2))
+        champ_ue.bind("<Return>", lambda e: self._ajouter_ue())
+        ttk.Button(ligne_ue, text="+ Créer",
+                   command=self._ajouter_ue).pack(side="left")
+        ttk.Button(ligne_ue, text="Supprimer l'UE",
+                   command=self._supprimer_ue).pack(side="left", padx=4)
+
+        # ---- ligne 2 : tableau des entrées de l'UE
+        cadre_table = ttk.LabelFrame(
+            onglet, text="Entrées de l'UE (définitions, concepts, auteurs)",
+            padding=6)
+        cadre_table.pack(fill="both", expand=True, pady=(6, 0))
+        colonnes = ("type", "terme", "apercu", "occ", "source")
+        self.arbre = ttk.Treeview(cadre_table, columns=colonnes, show="headings",
+                                  height=8)
+        for col, titre, largeur in (
+                ("type", "Type", 90), ("terme", "Terme / Auteur", 180),
+                ("apercu", "Définition / contribution", 380),
+                ("occ", "Vu", 40), ("source", "Origine", 80)):
+            self.arbre.heading(col, text=titre)
+            self.arbre.column(col, width=largeur, anchor="w" if col != "occ"
+                              else "center", stretch=(col == "apercu"))
+        self.arbre.pack(side="left", fill="both", expand=True)
+        asc = ttk.Scrollbar(cadre_table, orient="vertical",
+                            command=self.arbre.yview)
+        self.arbre.configure(yscrollcommand=asc.set)
+        asc.pack(side="left", fill="y")
+
+        barre_table = ttk.Frame(cadre_table)
+        barre_table.pack(side="left", fill="y", padx=(6, 0))
+        ttk.Label(barre_table, text="Reclasser vers :").pack(anchor="w")
+        self.reclasse_ue_var = tk.StringVar()
+        self.reclasse_combo = ttk.Combobox(
+            barre_table, textvariable=self.reclasse_ue_var, width=18,
+            state="readonly", postcommand=self._maj_ues)
+        self.reclasse_combo.pack(fill="x", pady=2)
+        ttk.Label(barre_table, text="Type :").pack(anchor="w")
+        self.reclasse_type = tk.StringVar(value="definition")
+        ttk.Combobox(barre_table, textvariable=self.reclasse_type, width=18,
+                     state="readonly",
+                     values=["definition", "concept", "auteur"]).pack(fill="x")
+        ttk.Button(barre_table, text="Reclasser",
+                   command=self._reclasser).pack(fill="x", pady=2)
+        ttk.Button(barre_table, text="Supprimer l'entrée",
+                   command=self._supprimer_entree).pack(fill="x", pady=2)
+
+        # ---- ligne 3 : injection de ressources
+        cadre_inj = ttk.LabelFrame(
+            onglet, text="Injecter une ressource (définition, concept, auteur)",
+            padding=6)
+        cadre_inj.pack(fill="x", pady=6)
+        ligne_inj1 = ttk.Frame(cadre_inj)
+        ligne_inj1.pack(fill="x")
+        ttk.Label(ligne_inj1, text="Type :").pack(side="left")
+        self.inj_type = tk.StringVar(value="definition")
+        ttk.Combobox(ligne_inj1, textvariable=self.inj_type, width=12,
+                     state="readonly",
+                     values=["definition", "concept", "auteur"]
+                     ).pack(side="left", padx=(2, 10))
+        ttk.Label(ligne_inj1, text="UE :").pack(side="left")
+        self.inj_ue_var = tk.StringVar()
+        self.inj_ue_combo = ttk.Combobox(ligne_inj1,
+                                         textvariable=self.inj_ue_var,
+                                         width=24, state="readonly",
+                                         postcommand=self._maj_ues)
+        self.inj_ue_combo.pack(side="left", padx=4)
+        ttk.Label(ligne_inj1, text="Terme / Auteur :").pack(
+            side="left", padx=(10, 2))
+        self.inj_terme_var = tk.StringVar()
+        ttk.Entry(ligne_inj1, textvariable=self.inj_terme_var, width=30
+                  ).pack(side="left")
+        ttk.Label(cadre_inj, text="Définition / contribution :"
+                  ).pack(anchor="w", pady=(4, 0))
+        self.inj_def_zone = tk.Text(cadre_inj, height=2, wrap="word",
+                                    font=("Segoe UI", 9))
+        self.inj_def_zone.pack(fill="x")
+        bas_inj = ttk.Frame(cadre_inj)
+        bas_inj.pack(fill="x", pady=4)
+        ttk.Button(bas_inj, text="Injecter dans la mémoire",
+                   command=self._injecter).pack(side="left")
+        ttk.Button(bas_inj, text="Rechercher dans les sources ouvertes",
+                   command=self._injecter_depuis_source).pack(
+            side="left", padx=6)
+        ttk.Label(bas_inj, foreground="#555",
+                  text="Astuce : la recherche Wikipedia (onglet Psychodata) "
+                       "peut alimenter ce formulaire.").pack(side="left")
+
+        # ---- ligne 4 : options des dossiers
+        cadre_opt = ttk.LabelFrame(onglet, text="Options — dossiers",
+                                   padding=6)
+        cadre_opt.pack(fill="x")
+        self.dossier_fiches_var = tk.StringVar()
+        self.dossier_cours_var = tk.StringVar()
+        for ligne, (libelle, variable, cmd) in enumerate((
+                ("Dossier des fiches (JSON + .docx) :",
+                 self.dossier_fiches_var, self._choisir_dossier_fiches),
+                ("Dossier des cours extraits (.txt) :",
+                 self.dossier_cours_var, self._choisir_dossier_cours))):
+            r = ttk.Frame(cadre_opt)
+            r.pack(fill="x", pady=2)
+            ttk.Label(r, text=libelle, width=38).pack(side="left")
+            ttk.Entry(r, textvariable=variable).pack(
+                side="left", fill="x", expand=True, padx=4)
+            ttk.Button(r, text="Parcourir…", command=cmd).pack(side="left")
+            ttk.Button(r, text="Ouvrir", command=lambda v=variable:
+                       self._ouvrir_dossier(v)).pack(side="left", padx=2)
+        ttk.Button(cadre_opt, text="Enregistrer les options",
+                   command=self._sauver_options).pack(anchor="w", pady=4)
+
+        self._maj_ues()
+        self._afficher_ue()
+        self._charger_options()
+
+    def _maj_ues(self):
+        try:
+            import parametres
+            ues = parametres.ues()
+        except Exception:
+            ues = ["Général"]
+        for combo, var in ((self.ue_combo, self.ue_var),
+                           (self.reclasse_combo, self.reclasse_ue_var),
+                           (self.inj_ue_combo, self.inj_ue_var)):
+            courant = var.get()
+            combo["values"] = ues
+            if courant not in ues:
+                var.set(ues[0] if ues else "")
+
+    def _afficher_ue(self):
+        import memoire
+        ue = self.ue_var.get()
+        for i in self.arbre.get_children():
+            self.arbre.delete(i)
+        donnees = memoire.par_ue().get(ue, {})
+        total = 0
+        for type_cle, libelle in (("definitions", "définition"),
+                                  ("concepts", "concept"),
+                                  ("auteurs", "auteur")):
+            for e in donnees.get(type_cle, []):
+                apercu = e.get("definition") or e.get("contribution") or ""
+                self.arbre.insert("", "end", values=(
+                    libelle, e.get("terme") or e.get("nom") or "?",
+                    apercu[:110], e.get("occurrences", "—"),
+                    e.get("source", "fiche")))
+                total += 1
+        if hasattr(self, "statut"):
+            self.statut.set(f"UE « {ue} » : {total} entrée(s).")
+
+    def _ajouter_ue(self):
+        import parametres
+        nom = self.nouvelle_ue_var.get().strip()
+        if not nom:
+            return
+        parametres.ajouter_ue(nom)
+        self.nouvelle_ue_var.set("")
+        self._maj_ues()
+        self.ue_var.set(nom)
+        self._afficher_ue()
+        self.statut.set(f"UE créée : {nom}")
+
+    def _supprimer_ue(self):
+        import parametres
+        nom = self.ue_var.get()
+        if messagebox.askyesno(
+                "Supprimer l'UE",
+                f"Retirer « {nom} » de la liste ?\n\nLes entrées déjà "
+                "classées resteront en mémoire et pourront être reclassées "
+                "vers une autre UE."):
+            if parametres.supprimer_ue(nom):
+                self._maj_ues()
+                self._afficher_ue()
+                self.statut.set(f"UE retirée de la liste : {nom}")
+
+    def _selection_entree(self):
+        sel = self.arbre.selection()
+        if not sel:
+            messagebox.showinfo("Aucune sélection",
+                                "Sélectionne d'abord une entrée du tableau.")
+            return None
+        vals = self.arbre.item(sel[0], "values")
+        return {"type": str(vals[0]), "terme": str(vals[1]),
+                "apercu": str(vals[2])}
+
+    def _reclasser(self):
+        import memoire
+        e = self._selection_entree()
+        if not e:
+            return
+        type_map = {"définition": "definition", "concept": "concept",
+                    "auteur": "auteur"}
+        type_entree = type_map.get(e["type"], "definition")
+        if memoire.definir_ue(e["terme"], self.reclasse_ue_var.get(),
+                              type_entree):
+            self._afficher_ue()
+            self.statut.set(f"« {e['terme']} » → UE "
+                            f"{self.reclasse_ue_var.get()}")
+
+    def _supprimer_entree(self):
+        import memoire
+        e = self._selection_entree()
+        if not e:
+            return
+        type_map = {"définition": "definition", "concept": "concept",
+                    "auteur": "auteur"}
+        if messagebox.askyesno("Supprimer",
+                               f"Supprimer « {e['terme']} » de la mémoire ?"):
+            if memoire.supprimer_entree(e["terme"],
+                                        type_map.get(e["type"],
+                                                     "definition")):
+                self._afficher_ue()
+
+    def _injecter(self):
+        import memoire
+        definition = self.inj_def_zone.get("1.0", "end").strip()
+        retour, msg = memoire.injecter_ressource(
+            self.inj_ue_var.get(), self.inj_type.get(),
+            self.inj_terme_var.get(), definition)
+        if retour == "invalide":
+            messagebox.showwarning("Injection impossible", msg)
+            return
+        self.statut.set(msg)
+        if retour == "nouveau":
+            self.inj_terme_var.set("")
+            self.inj_def_zone.delete("1.0", "end")
+        self._afficher_ue()
+
+    def _injecter_depuis_source(self):
+        """Recherche la source ouverte pour préremplir le formulaire."""
+        terme = self.inj_terme_var.get().strip()
+        if not terme:
+            messagebox.showinfo("Terme vide",
+                                "Saisis d'abord le terme à rechercher.")
+            return
+        self.statut.set(f"Recherche « {terme} » pour injection…")
+
+        def apres(res, erreur):
+            if erreur:
+                messagebox.showerror("Erreur de recherche", erreur)
+                return
+            resume = (res or "").strip()
+            if resume:
+                self.inj_def_zone.delete("1.0", "end")
+                self.inj_def_zone.insert("1.0", resume[:600])
+                self.statut.set(f"Résumé trouvé pour « {terme} » — "
+                                "vérifie puis Injecter.")
+
+        def travail():
+            import psychodata
+            return psychodata.resume(terme)
+
+        lancer_dans_thread(travail, apres)
+
+    def _charger_options(self):
+        import parametres
+        p = parametres.charger()
+        self.dossier_fiches_var.set(p["dossier_fiches"])
+        self.dossier_cours_var.set(p["dossier_cours"])
+
+    def _sauver_options(self):
+        import parametres
+        p = parametres.charger()
+        p["dossier_fiches"] = self.dossier_fiches_var.get().strip() or \
+            p["dossier_fiches"]
+        p["dossier_cours"] = self.dossier_cours_var.get().strip() or \
+            p["dossier_cours"]
+        parametres.sauvegarder(p)
+        self.statut.set("Options enregistrées : "
+                        f"{parametres.FICHIER_PARAMETRES}")
+
+    def _choisir_dossier_fiches(self):
+        d = filedialog.askdirectory(title="Dossier des fiches (JSON + .docx)")
+        if d:
+            self.dossier_fiches_var.set(d)
+
+    def _choisir_dossier_cours(self):
+        d = filedialog.askdirectory(title="Dossier des cours extraits (.txt)")
+        if d:
+            self.dossier_cours_var.set(d)
+
+    def _ouvrir_dossier(self, variable):
+        d = variable.get().strip()
+        if d and os.path.isdir(d):
+            os.startfile(d)
+
     # ---------------------------------------------------------- Actions 1
     def _charger_json(self):
         chemin = filedialog.askopenfilename(
@@ -243,8 +551,14 @@ class PsychodataApp(tk.Tk):
         self.statut.set(f"Fiche chargée : {os.path.basename(chemin)}")
 
     def _sauver_json(self):
+        try:
+            import parametres
+            dossier = parametres.dossier_fiches()
+        except Exception:
+            dossier = DOSSIER
         chemin = self.chemin_json or filedialog.asksaveasfilename(
             defaultextension=".json", initialfile="ma_fiche.json",
+            initialdir=dossier,
             filetypes=[("Fiches JSON", "*.json")])
         if not chemin:
             return
@@ -288,7 +602,14 @@ class PsychodataApp(tk.Tk):
 
     def _generer_travail(self, data, police):
         import generateur_docx
-        sortie = (self.chemin_json or "ma_fiche").rsplit(".", 1)[0] + ".docx"
+        try:
+            import parametres
+            dossier = parametres.dossier_fiches()
+        except Exception:
+            dossier = DOSSIER
+        base = os.path.basename((self.chemin_json or "ma_fiche")
+                                .rsplit(".", 1)[0])
+        sortie = os.path.join(dossier, base + ".docx")
         # capter les messages de la mémoire (suggestion, termes appris)
         import io
         from contextlib import redirect_stdout
@@ -328,8 +649,14 @@ class PsychodataApp(tk.Tk):
         if not contenu:
             messagebox.showinfo("Rien à enregistrer", "Aucun texte extrait.")
             return
+        try:
+            import parametres
+            dossier = parametres.dossier_cours()
+        except Exception:
+            dossier = None
         chemin = filedialog.asksaveasfilename(
             defaultextension=".txt", initialfile="cours.txt",
+            initialdir=dossier,
             filetypes=[("Texte", "*.txt")])
         if chemin:
             with open(chemin, "w", encoding="utf-8") as f:

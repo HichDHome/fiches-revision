@@ -58,9 +58,31 @@ def charger():
     _migrer_vers_local()
     if os.path.exists(FICHIER_MEMOIRE):
         with open(FICHIER_MEMOIRE, encoding="utf-8") as f:
-            return json.load(f)
-    return {"version": 1, "glossaire": {}, "auteurs": {},
-            "densites": [], "journal": []}
+            m = json.load(f)
+    else:
+        m = {"version": 1, "glossaire": {}, "auteurs": {},
+             "densites": [], "journal": []}
+    _migrer_ues(m)
+    return m
+
+
+def _migrer_ues(m):
+    """Assure que chaque entrée porte une UE (« Général » par défaut)."""
+    modifie = False
+    for e in m.get("glossaire", {}).values():
+        if "ue" not in e:
+            e["ue"] = "Général"
+            modifie = True
+        e.setdefault("type", "definition")
+    for e in m.get("auteurs", {}).values():
+        if "ue" not in e:
+            e["ue"] = "Général"
+            modifie = True
+    if modifie:
+        try:
+            sauvegarder(m)
+        except Exception:
+            pass
 
 
 def sauvegarder(m):
@@ -147,8 +169,9 @@ def extraire_connaissances(data):
 def enregistrer_fiche(data, nom_fichier, police=None, pages=2):
     """Enregistre une fiche dans la mémoire. Retourne les infos apprises."""
     m = charger()
+    ue = (data.get("ue") or "Général").strip() or "Général"
     appris = {"nouveaux_termes": 0, "termes_confirmes": 0,
-              "conflits": []}
+              "conflits": [], "ue": ue}
 
     termes, auteurs = extraire_connaissances(data)
     for terme, definition in termes:
@@ -173,6 +196,8 @@ def enregistrer_fiche(data, nom_fichier, police=None, pages=2):
                 "definition": definition.strip(),
                 "fiches": [os.path.basename(nom_fichier)],
                 "occurrences": 1,
+                "ue": ue,
+                "type": "definition",
                 "maj": date.today().isoformat(),
             }
             appris["nouveaux_termes"] += 1
@@ -183,6 +208,7 @@ def enregistrer_fiche(data, nom_fichier, police=None, pages=2):
             m["auteurs"][cle] = {
                 "nom": auteur.strip(),
                 "contribution": contribution,
+                "ue": ue,
                 "maj": date.today().isoformat(),
             }
 
@@ -243,6 +269,119 @@ def verifier_coherence(data):
            definition.strip() != m["glossaire"][cle]["definition"].strip():
             alertes.append((terme, m["glossaire"][cle]["definition"]))
     return alertes
+
+
+# ----------------------------------------------------------------------------
+# Classement par UE et injection manuelle de ressources
+# ----------------------------------------------------------------------------
+TYPES_VALIDES = ("definition", "concept", "auteur")
+
+
+def par_ue(m=None):
+    """Regroupe la mémoire par UE : {ue: {definitions, concepts, auteurs}}."""
+    if m is None:
+        m = charger()
+    rep = {}
+    for e in m["glossaire"].values():
+        ue = e.get("ue", "Général")
+        cle_type = "concepts" if e.get("type") == "concept" else "definitions"
+        rep.setdefault(ue, {"definitions": [], "concepts": [], "auteurs": []})
+        rep[ue][cle_type].append(e)
+    for e in m["auteurs"].values():
+        ue = e.get("ue", "Général")
+        rep.setdefault(ue, {"definitions": [], "concepts": [], "auteurs": []})
+        rep[ue]["auteurs"].append(e)
+    for ue in rep:
+        for t in rep[ue].values():
+            t.sort(key=lambda e: -e.get("occurrences", 1))
+    return rep
+
+
+def injecter_ressource(ue, type_r, terme, definition):
+    """Injecte manuellement une définition, un concept ou un auteur.
+
+    Retourne ("nouveau"|"maj"|"invalide", message).
+    """
+    ue = (ue or "Général").strip() or "Général"
+    type_r = (type_r or "").strip().lower()
+    terme = (terme or "").strip()
+    definition = (definition or "").strip()
+    if type_r not in TYPES_VALIDES or not terme:
+        return "invalide", f"type inconnu ({', '.join(TYPES_VALIDES)}) " \
+                           f"ou terme vide"
+    if type_r != "auteur" and not definition:
+        return "invalide", "définition vide"
+
+    m = charger()
+    maj_date = date.today().isoformat()
+    if type_r == "auteur":
+        cle = terme.lower()
+        if cle in m["auteurs"]:
+            m["auteurs"][cle].update({"ue": ue, "maj": maj_date})
+            if definition:
+                m["auteurs"][cle]["contribution"] = definition
+            retour = "maj"
+        else:
+            m["auteurs"][cle] = {"nom": terme, "contribution": definition,
+                                 "ue": ue, "maj": maj_date, "source": "manuel"}
+            retour = "nouveau"
+    else:
+        cle = terme.lower()
+        if cle in m["glossaire"]:
+            m["glossaire"][cle].update({"ue": ue, "type": type_r,
+                                        "maj": maj_date})
+            if definition:
+                m["glossaire"][cle]["definition"] = definition
+            retour = "maj"
+        else:
+            m["glossaire"][cle] = {
+                "terme": terme, "definition": definition, "fiches": [],
+                "occurrences": 1, "ue": ue, "type": type_r,
+                "source": "manuel", "maj": maj_date,
+            }
+            retour = "nouveau"
+    sauvegarder(m)
+    try:
+        exporter_rainmeter()
+        rafraichir_rainmeter()
+    except Exception:
+        pass
+    return retour, f"{type_r} « {terme} » ({retour}, UE {ue})"
+
+
+def definir_ue(cle, ue, type_entree="definition"):
+    """(Re)classe une entrée existante dans une UE."""
+    ue = (ue or "Général").strip() or "Général"
+    m = charger()
+    if type_entree == "auteur":
+        if cle.lower() in m["auteurs"]:
+            m["auteurs"][cle.lower()]["ue"] = ue
+            sauvegarder(m)
+            return True
+        return False
+    if cle.lower() in m["glossaire"]:
+        m["glossaire"][cle.lower()]["ue"] = ue
+        if type_entree in TYPES_VALIDES:
+            m["glossaire"][cle.lower()]["type"] = type_entree
+        sauvegarder(m)
+        return True
+    return False
+
+
+def supprimer_entree(cle, type_entree="definition"):
+    """Supprime une entrée de la mémoire (contrôle qualité)."""
+    m = charger()
+    dico = m["auteurs"] if type_entree == "auteur" else m["glossaire"]
+    if cle.lower() in dico:
+        del dico[cle.lower()]
+        sauvegarder(m)
+        try:
+            exporter_rainmeter()
+            rafraichir_rainmeter()
+        except Exception:
+            pass
+        return True
+    return False
 
 
 # ----------------------------------------------------------------------------
