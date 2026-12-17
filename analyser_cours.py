@@ -66,6 +66,99 @@ RE_DEFINITION_EST = re.compile(
 # titres de CM / pages, à exclure des définitions
 RE_TITRE_CM = re.compile(r"^(?:cm|cours|chapitre|partie|seance|séance)\s*"
                          r"[\d¹²³°#]?", re.IGNORECASE)
+# n° de CM / séance / chapitre (texte ou nom de fichier)
+RE_NUM_CM = re.compile(
+    r"\b(?:cm|cours|s[ée]ance|chapitre|chap)\s*(?:n[o°]?\s*)?(\d{1,2})"
+    r"(?![0-9A-Za-zÀ-ÿ])", re.IGNORECASE)
+# lignes institutionnelles : jamais un titre de cours
+RE_INSTITUTION = re.compile(
+    r"universit|facult[ée]|d[ée]partement|licence|master\s|l\d\s|s\d\b|"
+    r"ann[ée]e\s+acad|semestre|ufr|ens\b", re.IGNORECASE)
+# mots vides ignorés dans les noms d'UE pour le scoring
+_MOTS_UE_IGNORE = {"de", "du", "des", "la", "le", "les", "et", "à", "aux"}
+
+
+def detecter_en_tete(texte, nom_fichier="", ues=()):
+    """Devine l'en-tête de la fiche depuis le texte extrait (et le nom
+    du PDF) : n° de CM, titre, sous-titre et UE la plus probable.
+
+    Retourne un dict ; chaque clé peut être absente ou None si rien
+    n'a été reconnu — l'interface ne remplit que les champs vides.
+    """
+    lignes = [l.strip() for l in texte.splitlines() if l.strip()][:40]
+    texte_n = _sans_accents(texte.lower())
+
+    en_tete = {}
+
+    # --- n° de CM (texte, puis nom de fichier en repli)
+    for l in lignes[:15]:
+        m = RE_NUM_CM.search(l)
+        if m:
+            en_tete["numero"] = m.group(1)
+            break
+    if "numero" not in en_tete and nom_fichier:
+        m = RE_NUM_CM.search(_sans_accents(nom_fichier))
+        if m:
+            en_tete["numero"] = m.group(1)
+
+    # --- UE : score = occurrences des mots de chaque UE connue
+    # (accords pluriel/singulier tolérés, titre de la fiche pondéré x3)
+    meilleure, meilleur_score = None, 0
+    lignes_tete = _sans_accents(
+        " ".join(texte.splitlines()[:6]).lower())
+    for ue in ues or ():
+        mots = [w for w in re.findall(r"[a-zéèêàâîôûùç]{3,}",
+                                      _sans_accents(str(ue).lower()))
+                if w not in _MOTS_UE_IGNORE and w != "general"]
+        if not mots:
+            continue
+        score = 0
+        for w in mots:
+            tige = re.escape(w[:-1] if w.endswith("s") else w)
+            motif = r"\b" + tige + r"s?\b"
+            score += len(re.findall(motif, texte_n))
+            # les mots de l'UE présents dans le titre pèsent plus lourd
+            score += 3 * len(re.findall(motif,
+                                        _sans_accents(lignes_tete)))
+        if score > meilleur_score:
+            meilleure, meilleur_score = str(ue), score
+    if meilleure and meilleur_score >= 2:
+        en_tete["ue"] = meilleure
+
+    # --- titre / sous-titre : premières lignes « en-tête » plausibles
+    candidates, reserve = [], []
+    for l in lignes:
+        if len(l) < 8 or len(l) > 90:
+            continue
+        if RE_NUM_CM.fullmatch(l) or re.fullmatch(r"[\d\s\.\-/]+", l):
+            continue
+        if RE_INSTITUTION.search(l) or "@" in l:
+            reserve.append(l)
+            continue
+        # titre coupé sur deux lignes : « … à la » + « psychologie »
+        if candidates and re.search(r"\S+\s+(?:à|aux|a|de|du|des|la|le|les|"
+                                    r"l'|d'|en|sur|pour|par|et|chez|dans)$",
+                                    candidates[-1], re.I) \
+                and len(candidates[-1]) + len(l) <= 90:
+            candidates[-1] += " " + l
+            continue
+        candidates.append(l)
+        if len(candidates) >= 2:
+            break
+    if not candidates and reserve:
+        candidates = reserve[:2]
+    if candidates:
+        titre = candidates[0]
+        # évite « Statistiques — CM 4 » si le n° est déjà extrait
+        if en_tete.get("numero"):
+            titre = re.sub(
+                r"\s*[—–-]+\s*(?:cm|cours|s[ée]ance|chapitre)\s*"
+                r"(?:n[o°]?\s*)?\d{1,2}\s*$", "", titre, flags=re.I).strip()
+        if titre:
+            en_tete["titre"] = titre
+        if len(candidates) > 1:
+            en_tete["sous_titre"] = candidates[1]
+    return en_tete
 RE_NOTION = re.compile(
     r"\b(?:notions?|concepts?)\s+(?:de la|du|des|de l'|d'|de)\s*"
     r"([A-ZÀ-ÿa-zà-ÿ][\wÀ-ÿ'’\-]*(?:\s+[\wÀ-ÿ'’\-]+){0,3})",

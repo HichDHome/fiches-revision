@@ -1239,6 +1239,35 @@ class PsychodataApp(tk.Tk):
             n += 1
         self.data["verso"] = verso + self.data.get("verso", [])
 
+        # --- détection de l'en-tête (n° CM, UE, titre) : champs vides only
+        # (les textes d'exemple du modèle comptent comme vides)
+        decouverts = []
+        placeholder_titre = self.f_titre.get().strip() in (
+            "CM N°X — Intitulé du cours", "…", "...")
+        placeholder_st = self.f_sous_titre.get().strip() in (
+            "Sous-titre / thème", "…", "...")
+        placeholder_num = self.f_numero.get().strip() in ("...", "…", "")
+        try:
+            import parametres
+            en_tete = analyser_cours.detecter_en_tete(
+                texte, os.path.basename(self._chemin_pdf_courant),
+                parametres.ues())
+        except Exception:
+            en_tete = {}
+        if en_tete.get("numero") and placeholder_num:
+            self.f_numero.set(f"CM {en_tete['numero']}")
+            decouverts.append(f"CM n°{en_tete['numero']}")
+        if en_tete.get("ue") and self.f_ue.get().strip() in ("", "Général"):
+            if en_tete["ue"] in (self.f_ue_combo["values"] or []):
+                self.f_ue.set(en_tete["ue"])
+                self._maj_ues_assistant()
+                decouverts.append(f"UE « {en_tete['ue']} »")
+        if en_tete.get("titre") and placeholder_titre:
+            self.f_titre.set(en_tete["titre"])
+            decouverts.append("titre")
+        if en_tete.get("sous_titre") and placeholder_st:
+            self.f_sous_titre.set(en_tete["sous_titre"])
+
         if not self.f_titre.get().strip():
             self.f_titre.set(os.path.splitext(
                 os.path.basename(self._chemin_pdf_courant))[0])
@@ -1252,6 +1281,10 @@ class PsychodataApp(tk.Tk):
             f"{len(res['notions'])} notions, {len(res['theories'])} "
             f"théories, {len(res['auteurs'])} auteurs, "
             f"{len(res['courants'])} courants — éditez puis générez.")
+        if decouverts:
+            self.journal_fiche.set(self.journal_fiche.get()
+                                   + " Déduit : " + ", ".join(decouverts)
+                                   + ".")
         self.statut.set(f"Fiche remplie ({total} éléments détectés).")
 
     def _extraire_travail(self, chemin, ocr_progression=None):
