@@ -135,6 +135,37 @@ python generateur_docx.py ma_fiche.json
 # Mémoire : +9 termes, 9 confirmés
 ```
 
+### parametres.py — préférences et dossiers (local, jamais versionné)
+
+`%LOCALAPPDATA%\Psychodata\parametres.json` : dossier des fiches (JSON + .docx),
+dossier des cours extraits, liste des UE, police par défaut. Modifiable dans
+l'interface (onglet **Éditeur UE → Options**) ou en CLI :
+
+```bash
+python parametres.py --dossier "D:\Mes\Fiches"
+```
+
+### Éditeur UE — classer et injecter
+
+L'onglet **Éditeur UE** de l'interface permet de :
+
+- **créer/supprimer des UE** (Unités d'enseignement) ;
+- **classer par UE** toutes les entrées de la mémoire : définitions, concepts
+  et auteurs importants, avec re-classement et suppression à la souris ;
+- **injecter des ressources** manuellement (définition, concept ou auteur
+  avec sa contribution) dans une UE donnée ;
+- préremplir le formulaire depuis les sources ouvertes (`psychodata.resume`,
+  ex. résumé Wikipedia) — vérifier puis « Injecter » ;
+- **configurer les dossiers** des fiches et des cours extraits.
+
+Les fiches JSON portent un champ `"ue"` : la génération enregistre
+automatiquement les connaissances de la fiche dans la bonne UE.
+
+### Bouton « Nouvelle fiche » dans le panneau Rainmeter
+
+La carte Mémoire du skin Psychodata a un second bouton **Nouvelle fiche ›**
+(teal) qui ouvre directement l'interface de génération.
+
 ## Panneau de bureau Rainmeter « Psychodata »
 
 Psychodata dispose de son propre skin Rainmeter, à l'esthétique du skin principal

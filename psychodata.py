@@ -168,6 +168,17 @@ def chercher(requete, noms=None):
     return res
 
 
+def resume(requete, noms=None, longueur=600):
+    """Retourne un résumé texte du premier résultat trouvé (pour l'éditeur)."""
+    res = chercher(requete, noms)
+    for source, items in res.items():
+        for it in items:
+            txt = (it.get("texte") or "").strip()
+            if txt:
+                return f"[{source}] {it['titre']}\n\n{txt[:longueur]}"
+    return ""
+
+
 def afficher(requete, res):
     print(f"\n=== PSYCHODATA : « {requete} » ===\n")
     for source, items in res.items():
