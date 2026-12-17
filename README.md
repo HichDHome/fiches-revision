@@ -134,3 +134,28 @@ python generateur_docx.py ma_fiche.json
 # Mémoire : police suggérée 6.0 (fiches similaires)
 # Mémoire : +9 termes, 9 confirmés
 ```
+
+## Panneau de bureau Rainmeter « Psychodata »
+
+Psychodata dispose de son propre skin Rainmeter, à l'esthétique du skin principal
+(ZiskbitPanel) : panneau clair arrondi, cartes blanches, pastilles teintées,
+boutons colorés, police Segoe UI.
+
+**Installation** : copier `rainmeter/Psychodata/` dans `Documents\Rainmeter\Skins\`
+
+- `Psychodata.ini` — le panneau (carte Mémoire, recherche Wikipedia intégrée
+  avec résultats cliquables, glossaire appris, outils rapides)
+- `@Resources\Variables.inc` — couleurs, taille, requête de recherche par défaut
+- `@Resources\Stats.inc` — fourni vide (gabarit UTF-16) ; il est rempli
+  localement par `memoire.py` à chaque fiche générée et ne contient jamais
+  de données de cours versionnées
+- `@Resources\maj_skin.ps1` — recharge les stats puis rafraîchit le skin
+
+**Fonctionnement** : à chaque fiche générée, `generateur_docx.py` → `memoire.py`
+met à jour `Stats.inc` et rafraîchit le skin : le panneau affiche en temps réel
+le nombre de fiches, de termes, d'auteurs et les dernières définitions apprises.
+La recherche Wikipedia se tape directement dans le panneau (Entrée pour valider,
+3 résultats cliquables qui s'ouvrent dans le navigateur).
+
+Lancement : Rainmeter → Manage → Psychodata → Load, ou
+`python interface.py` (onglet Psychodata) pour l'écosystème complet.
