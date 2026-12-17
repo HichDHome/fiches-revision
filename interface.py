@@ -100,6 +100,18 @@ def lancer_dans_thread(fn, apres=None):
 racine = None
 
 
+def installer_module(paquet, progression=None):
+    """Installe un module manquant avec le pip de l'interpréteur courant.
+    Utile quand l'application est lancée avec un Python différent de
+    celui utilisé pendant le développement."""
+    import subprocess
+    import sys
+    if progression:
+        progression(f"Installation de {paquet} (une seule fois)…")
+    subprocess.run([sys.executable, "-m", "pip", "install", "--quiet",
+                    paquet], timeout=600, check=True)
+
+
 def ocr_pymupdf(doc, progression=None, dpi=200):
     """OCR français de chaque page (images rendues via PyMuPDF)."""
     import io
@@ -1090,7 +1102,11 @@ class PsychodataApp(tk.Tk):
         texte_pages = []
         avec_ocr = False
         try:
-            import pymupdf
+            try:
+                import pymupdf
+            except ImportError:
+                installer_module("pymupdf", ocr_progression)
+                import pymupdf
             with pymupdf.open(chemin) as doc:
                 if doc.needs_pass:
                     doc.authenticate("")   # PDF « protégé » sans mot de passe
@@ -1102,7 +1118,11 @@ class PsychodataApp(tk.Tk):
                     avec_ocr = True
                     texte_pages = ocr_pymupdf(doc, ocr_progression)
         except ImportError:
-            from pypdf import PdfReader
+            try:
+                from pypdf import PdfReader
+            except ImportError:
+                installer_module("pypdf", ocr_progression)
+                from pypdf import PdfReader
             pages = [p.extract_text() or "" for p in PdfReader(chemin).pages]
             texte_pages = pages
         if ocr_progression and avec_ocr:
