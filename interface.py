@@ -313,7 +313,12 @@ class SectionDialog(tk.Toplevel):
 class PsychodataApp(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Psychodata — fiches de révision A5")
+        try:
+            import icones
+            self.title(icones.titre_fenetre("fiches de révision A5"))
+            icones.appliquer(self)
+        except Exception:
+            self.title("Psychodata — fiches de révision A5")
         self.geometry("980x680")
         self.minsize(860, 600)
 
@@ -652,6 +657,69 @@ class PsychodataApp(tk.Tk):
                       ).pack(side="left")
 
         self.psy_zone = self._zone_texte(onglet)
+
+        # --- personnalisation (nom de l'appli + icône)
+        cadre_perso = ttk.LabelFrame(onglet, text="Personnalisation",
+                                     padding=8)
+        cadre_perso.pack(fill="x", pady=(6, 0))
+        ligne_nom = ttk.Frame(cadre_perso)
+        ligne_nom.pack(fill="x")
+        ttk.Label(ligne_nom, text="Nom de l'application :").pack(side="left")
+        self.var_nom_app = tk.StringVar(value=self._nom_app_actuel())
+        ttk.Entry(ligne_nom, textvariable=self.var_nom_app, width=28
+                  ).pack(side="left", padx=6)
+        self.btn_perso = ttk.Button(cadre_perso, text="Enregistrer",
+                                    command=self._enregistrer_perso)
+        self.btn_perso.pack(anchor="w", pady=(6, 0))
+
+        ligne_icones = ttk.Frame(cadre_perso)
+        ligne_icones.pack(fill="x", pady=(6, 0))
+        ttk.Label(ligne_icones, text="Icône :").pack(side="left")
+        self._refs_icones = []
+        try:
+            import icones
+            cle_actuelle = icones.cle_icone()
+            self.var_icone = tk.StringVar(value=cle_actuelle)
+            for cle, libelle in icones.ICONES.items():
+                img = icones.vignette(cle, taille=24)
+                rb = ttk.Radiobutton(ligne_icones, variable=self.var_icone,
+                                     value=cle, command=self._changer_icone)
+                if img is not None:
+                    self._refs_icones.append(img)
+                    rb.configure(image=img, compound="left", padding=(2, 2))
+                else:
+                    rb.configure(text=libelle)
+                rb.pack(side="left", padx=3)
+        except Exception:
+            pass
+        self.lbl_perso = ttk.Label(cadre_perso, text="", foreground="#2a7a3b")
+        self.lbl_perso.pack(anchor="w", pady=(4, 0))
+
+    def _nom_app_actuel(self):
+        try:
+            import icones
+            return icones.nom_app()
+        except Exception:
+            return "Psychodata"
+
+    def _enregistrer_perso(self):
+        try:
+            import icones
+            icones.enregistrer(self.var_nom_app.get(),
+                               self.var_icone.get())
+            self.title(icones.titre_fenetre("fiches de révision A5"))
+            self.lbl_perso.configure(
+                text=f"Enregistré : « {icones.nom_app()} »")
+        except Exception as exc:
+            self.lbl_perso.configure(text=f"Échec : {exc}",
+                                     foreground="#a33")
+
+    def _changer_icone(self):
+        try:
+            import icones
+            icones.appliquer(self, self.var_icone.get())
+        except Exception:
+            pass
 
     # ------------------------------------------------------------- Onglet 4
     def _onglet_memoire(self):

@@ -262,7 +262,12 @@ class Glossaire(tk.Tk):
 
     def __init__(self):
         super().__init__()
-        self.title("Psychodata — Glossaire")
+        try:
+            import icones
+            self.title(icones.titre_fenetre("Glossaire"))
+            icones.appliquer(self)
+        except Exception:
+            self.title("Psychodata — Glossaire")
         self.geometry(f"{LARGEUR}x{HAUTEUR}")
         self.minsize(640, 420)
         GlossaireFrame(self).pack(fill="both", expand=True)
