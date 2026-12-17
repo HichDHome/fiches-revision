@@ -1,5 +1,7 @@
 # Psychodata — fiches de révision A5 recto/verso (.docx, modifiable dans Word)
 
+> 📖 **Pour démarrer et comprendre l'application, lis le [GUIDE.md](GUIDE.md)** — cycle complet, édition par UE, mémoire, panneau Rainmeter, dépannage.
+
 ## Interface graphique
 
 Lanceur : double-clic sur **Psychodata.bat** (ou `python interface.py`).
