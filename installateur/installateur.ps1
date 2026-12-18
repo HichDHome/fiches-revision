@@ -130,16 +130,50 @@ if (-not $DossierTest -and -not $AvecRainmeter) {
     }
 }
 if ($avecRm -and -not (RainmeterInstalle)) {
-    Log "Telechargement de Rainmeter (site officiel)..."
+    # Rainmeter est OPTIONNEL : aucun échec ici ne doit bloquer l'application.
     $rmInst = Join-Path $env:TEMP "Rainmeter-installer.exe"
-    # redirection officielle vers la derniere version stable
-    Invoke-WebRequest -Uri "https://www.rainmeter.net/release/latest" `
-        -OutFile $rmInst -UseBasicParsing -MaximumRedirection 5
-    Log "Installation silencieuse de Rainmeter..."
-    Start-Process -FilePath $rmInst -Wait -ArgumentList "/S", "/SKIPDOTNET"
-    Remove-Item $rmInst -ErrorAction SilentlyContinue
-    if (RainmeterInstalle) { Log "Rainmeter installe." }
-    else { Log "Rainmeter : installation a verifier manuellement." }
+    $ok = $false
+    try {
+        Log "Telechargement de Rainmeter (GitHub, release officielle)..."
+        $ProgressPreference = 'SilentlyContinue'
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/rainmeter/rainmeter/releases/latest" `
+            -UseBasicParsing -TimeoutSec 30
+        $url = ($rel.assets | Where-Object { $_.name -match '^Rainmeter-.*\.exe$' } |
+                Select-Object -First 1).browser_download_url
+        if (-not $url) { throw "aucun installeur dans la release" }
+        Invoke-WebRequest -Uri $url -OutFile $rmInst -UseBasicParsing -TimeoutSec 300
+        $ok = $true
+    } catch {
+        Log "  GitHub indisponible ($($_.Exception.Message)) — essai site officiel..."
+        try {
+            Invoke-WebRequest -Uri "https://www.rainmeter.net/release/latest" `
+                -OutFile $rmInst -UseBasicParsing -MaximumRedirection 5 -TimeoutSec 300
+            $ok = $true
+        } catch {
+            Log "Rainmeter : telechargement impossible ($($_.Exception.Message))."
+        }
+    }
+    if ($ok -and (Test-Path $rmInst)) {
+        try {
+            # verifier que c'est un vrai executable (signature MZ), pas une page d'erreur
+            $fs = [System.IO.File]::OpenRead($rmInst)
+            $b = New-Object byte[] 2; $null = $fs.Read($b, 0, 2); $fs.Close()
+            if ([System.Text.Encoding]::ASCII.GetString($b) -eq "MZ") {
+                Log "Installation silencieuse de Rainmeter..."
+                Start-Process -FilePath $rmInst -Wait -ArgumentList "/S", "/SKIPDOTNET"
+                if (RainmeterInstalle) { Log "Rainmeter installe." }
+                else { Log "Rainmeter : installation a verifier manuellement." }
+            } else {
+                Log "Rainmeter : fichier telecharge invalide — passe (facultatif)."
+            }
+        } catch {
+            Log "Rainmeter : installation echouee ($($_.Exception.Message)) — passe (facultatif)."
+        }
+        Remove-Item $rmInst -ErrorAction SilentlyContinue
+    } else {
+        Log "Rainmeter non installe — l'application fonctionne parfaitement sans."
+    }
 }
 # charger le skin si Rainmeter tourne
 if (RainmeterInstalle) {
