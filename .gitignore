@@ -1,9 +1,10 @@
 # Données dérivées des cours (copyright) — jamais dans le dépôt public
-cours*.json
-exemple_*.json
-memoire_psychodata.json
-*_fiche.docx
+# fiches et documents générés : tous les .docx/.json sauf les fichiers d'app
+*.docx
 *.pdf
+*.json
+!sources.json
+memoire_psychodata.json
 apercu_*.png
 fiches/
 
@@ -12,4 +13,3 @@ __pycache__/
 *.pyc
 debug_*.txt
 WebParserDump.txt
-*_fiche.json
