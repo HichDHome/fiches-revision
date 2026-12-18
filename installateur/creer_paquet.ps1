@@ -12,7 +12,7 @@ New-Item -ItemType Directory -Force -Path "$dest\Fiches-Revision" | Out-Null
 $c = "$dest\Fiches-Revision"
 
 foreach ($f in @(
-    "interface.py", "memoire.py", "parametres.py", "analyser_cours.py",
+    "interface.py", "fiche_gui.py", "memoire.py", "parametres.py", "analyser_cours.py",
     "lire_documents.py", "generateur_docx.py", "apprendre_wiki.py",
     "extraire_texte.py", "glossaire_gui.py", "icones.py", "generer_icones.py",
     "recherche.py",
@@ -22,6 +22,9 @@ foreach ($f in @(
     }
 }
 Copy-Item (Join-Path $racine "icones") "$c\icones" -Recurse -Force
+if (Test-Path (Join-Path $racine "fiche_flet")) {
+    Copy-Item (Join-Path $racine "fiche_flet") "$c\fiche_flet" -Recurse -Force
+}
 Copy-Item (Join-Path $racine "rainmeter\Fiches-Revision") "$c\rainmeter\Fiches-Revision" -Recurse -Force
 Copy-Item (Join-Path $racine "installateur") "$c\installateur" -Recurse -Force
 

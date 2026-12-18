@@ -444,10 +444,38 @@ class FichesRevisionApp(tk.Tk):
         return zone
 
     # ------------------------------------------------------------- Onglet 1
+    def _ouvrir_flet(self):
+        """Lance la fenêtre Flet (aperçu live) en parallèle, sans bloquer."""
+        import subprocess
+        import sys
+        ici = os.path.dirname(os.path.abspath(__file__))
+        lanceur = os.path.join(ici, "fiche_gui.py")
+        if not os.path.exists(lanceur):
+            messagebox.showinfo(
+                "Indisponible",
+                "Le module Flet (aperçu live) n'est pas installé ici.\n"
+                "Il fait partie de la refonte en cours (branche flet).")
+            return
+        try:
+            import flet  # noqa: F401
+        except ImportError:
+            messagebox.showinfo(
+                "Module Flet absent",
+                "Le paquet « flet » n'est pas installé.\n\nInstallez-le "
+                "avec :  python -m pip install flet")
+            return
+        subprocess.Popen([sys.executable, lanceur], cwd=ici,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW",
+                                               0))
+
     def _onglet_assistant(self):
         """Assistant visuel : la fiche se construit au formulaire, sans JSON."""
         onglet = ttk.Frame(self.notebook, padding=8)
         self.notebook.add(onglet, text="  Fiche  ")
+
+        # ---- nouvelle interface Flet (aperçu live) — phase 1 de la refonte
+        ttk.Button(onglet, text="✨ Nouvelle interface (aperçu live)",
+                   command=self._ouvrir_flet).pack(anchor="e", pady=(0, 4))
 
         # ---- cours (PDF) : extraction + options, intégré à la fiche
         pdf = ttk.LabelFrame(

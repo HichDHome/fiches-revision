@@ -87,6 +87,10 @@ def main(page: ft.Page):
         d["titre"] = f_titre.value or ""
         d["sous_titre"] = f_sous_titre.value or ""
         d["ue"] = f_ue.value or ""
+        if (f_numero.value or "").strip():
+            d.setdefault("meta", {})["N° CM / Séance"] = f_numero.value.strip()
+        elif d.get("meta"):
+            d["meta"].pop("N° CM / Séance", None)
         panneau_apercu.controls = [apercu.apercu_fiche(d)]
         page.update()
 
@@ -98,10 +102,118 @@ def main(page: ft.Page):
     f_titre = ft.TextField(label="Titre", expand=True, on_change=rafraichir)
     f_sous_titre = ft.TextField(label="Sous-titre", expand=True,
                                 on_change=rafraichir)
+    f_numero = ft.TextField(label="N° CM / Séance", width=180,
+                            on_change=rafraichir)
     f_ue = ft.Dropdown(label="UE",
                        options=[ft.dropdown.Option(u) for u in _ues()],
                        value=(_ues() or [None])[0], width=280,
                        on_select=rafraichir)
+
+    # ---------------------------------------------------------- documents
+    docs = {"chemins": []}
+    lbl_docs = ft.Text("Aucun document", size=12, color=theme.GRIS_TEXTE,
+                       expand=True)
+    cases_extraction = {c: ft.Checkbox(label=c, value=True)
+                        for c in ("notions", "définitions", "théories",
+                                  "auteurs", "courants")}
+    lbl_travail = ft.Text("", size=12, color=theme.GRIS_TEXTE, visible=False,
+                          expand=True)
+    barre = ft.ProgressBar(visible=False)
+
+    picker_docs = ft.FilePicker()
+
+    def docs_resultat(e):
+        if e.files:
+            docs["chemins"] = [f.path for f in e.files]
+            n = len(docs["chemins"])
+            lbl_docs.value = (f"{n} document(s) : "
+                              + ", ".join(os.path.basename(f.path)
+                                          for f in e.files[:3])
+                              + ("…" if n > 3 else ""))
+            rafraichir()
+
+    picker_docs.on_result = docs_resultat
+    page.services.append(picker_docs)
+
+    def choisir_docs(_=None):
+        picker_docs.pick_files(
+            dialog_title="Choisir des documents de cours",
+            file_type=ft.FilePickerFileType.CUSTOM,
+            allowed_extensions=["pdf", "docx", "doc", "one", "txt", "md"],
+            allow_multiple=True)
+
+    def extraire_travail():
+        from . import extraction
+        try:
+            def progression(msg):
+                lbl_travail.value = msg
+                page.update()
+            texte = extraction.extraire_texte(docs["chemins"], progression)
+            cases = {k: v.value for k, v in cases_extraction.items()}
+            premier = os.path.basename(docs["chemins"][0])
+            res = extraction.analyser_en_sections(texte, premier, cases)
+            champs = {"titre": f_titre.value, "sous_titre": f_sous_titre.value,
+                      "numero": f_numero.value, "ue": f_ue.value,
+                      "premier_document": docs["chemins"][0]}
+            decouverts = extraction.remplir_fiche(etat["data"], res, champs)
+            # en-tête auto : ne remplit que les champs vides
+            en = res.get("en_tete") or {}
+            if en.get("numero") and not (f_numero.value or "").strip():
+                f_numero.value = f"CM {en['numero']}"
+            if en.get("ue") and (f_ue.value or "").strip() in ("", "Général"):
+                if en["ue"] in _ues():
+                    f_ue.value = en["ue"]
+            if en.get("titre") and not (f_titre.value or "").strip():
+                f_titre.value = en["titre"]
+            if en.get("sous_titre") and not (f_sous_titre.value or "").strip():
+                f_sous_titre.value = en["sous_titre"]
+            if not (f_titre.value or "").strip():
+                f_titre.value = os.path.splitext(premier)[0]
+            journal = res["journal"]
+            if decouverts:
+                journal += " — détecté : " + ", ".join(decouverts)
+            lbl_travail.value = journal
+            lbl_travail.visible = True
+            barre.visible = False
+            rafraichir()
+        except Exception as ex:
+            lbl_travail.value = f"Erreur d'extraction : {ex}"
+            lbl_travail.visible = True
+            barre.visible = False
+            page.update()
+
+    def extraire(_=None):
+        if not docs["chemins"]:
+            page.open(ft.SnackBar(ft.Text(
+                "Choisissez d'abord un ou plusieurs documents de cours "
+                "(PDF, Word, OneNote, texte).")))
+            return
+        barre.visible = True
+        lbl_travail.visible = True
+        lbl_travail.value = "Extraction du texte…"
+        page.update()
+        threading.Thread(target=extraire_travail, daemon=True).start()
+
+    carte_docs = ft.Container(
+        content=ft.Column([
+            ft.Row([ft.Text("Documents de cours", weight=ft.FontWeight.BOLD),
+                    lbl_docs]),
+            ft.Row(wrap=True, spacing=2, run_spacing=0,
+                   controls=list(cases_extraction.values())),
+            ft.Row([
+                ft.FilledTonalButton("Choisir des documents…",
+                                     icon=ft.Icons.UPLOAD_FILE,
+                                     on_click=choisir_docs),
+                ft.FilledButton("Extraire et remplir la fiche",
+                                icon=ft.Icons.AUTO_AWESOME,
+                                on_click=extraire),
+            ], spacing=8, wrap=True, run_spacing=8),
+            barre,
+            lbl_travail,
+        ], spacing=10),
+        bgcolor=theme.CARTE, border_radius=12, padding=14,
+        shadow=ft.BoxShadow(blur_radius=8, color="#1A000000",
+                            offset=ft.Offset(0, 2)))
 
     # ouvrir une fiche JSON existante
     picker = ft.FilePicker()
@@ -120,6 +232,7 @@ def main(page: ft.Page):
         etat["chemin_json"] = chemin
         f_titre.value = d.get("titre", "")
         f_sous_titre.value = d.get("sous_titre", "")
+        f_numero.value = (d.get("meta") or {}).get("N° CM / Séance", "")
         if d.get("ue"):
             f_ue.value = d["ue"]
         rafraichir()
@@ -188,14 +301,16 @@ def main(page: ft.Page):
     carte_form = ft.Container(
         content=ft.Column([
             ft.Text("Fiche", size=18, weight=ft.FontWeight.BOLD),
-            f_titre, f_sous_titre, f_ue,
+            carte_docs,
+            ft.Container(
+                content=ft.Column([
+                    f_titre, ft.Row([f_sous_titre, f_numero]),
+                    f_ue,
+                ], spacing=12)),
             ft.Divider(),
-            ft.Text("Bientôt ici : documents de cours, extraction, sections "
-                    "éditables (phase 1 en cours).", size=12,
-                    color=theme.GRIS_TEXTE),
             boutons,
         ], spacing=12, scroll=ft.ScrollMode.AUTO),
-        width=380, bgcolor=theme.CARTE, border_radius=12, padding=18,
+        width=400, bgcolor=theme.CARTE, border_radius=12, padding=18,
         shadow=ft.BoxShadow(blur_radius=8, color="#1A000000",
                             offset=ft.Offset(0, 2)))
 

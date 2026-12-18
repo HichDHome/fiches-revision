@@ -79,11 +79,14 @@ Log "Installation de l'application dans $dossierApp"
 New-Item -ItemType Directory -Force -Path $dossierApp | Out-Null
 
 $fichiers = @(
-    "interface.py", "memoire.py", "parametres.py", "analyser_cours.py",
+    "interface.py", "fiche_gui.py", "memoire.py", "parametres.py", "analyser_cours.py",
     "lire_documents.py", "generateur_docx.py", "apprendre_wiki.py",
     "extraire_texte.py", "glossaire_gui.py", "icones.py", "generer_icones.py",
     "recherche.py",
     "sources.json", "requirements.txt", "LISEZMOI.md")
+# paquet fiche_flet (interface Flet, aperçu live)
+$srcFlet = Join-Path $racine "fiche_flet"
+if (Test-Path $srcFlet) { Copy-Item $srcFlet (Join-Path $dossierApp "fiche_flet") -Recurse -Force }
 foreach ($f in $fichiers) {
     $src = Join-Path $racine $f
     if (Test-Path $src) { Copy-Item $src $dossierApp -Force }
