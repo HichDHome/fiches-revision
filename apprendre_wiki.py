@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Apprend un article Wikipédia dans le glossaire de Psychodata.
+"""Apprend un article Wikipédia dans le glossaire de Fiches-Revision.
 
 Usage :
     python apprendre_wiki.py "Sigmund Freud"
@@ -37,7 +37,7 @@ def resume_wikipedia(titre):
     url = ("https://fr.wikipedia.org/api/rest_v1/page/summary/" + slug
            + "?redirect=true")
     req = urllib.request.Request(url, headers={
-        "User-Agent": "PsychodataPanel/1.0 (glossaire local, usage personnel)"})
+        "User-Agent": "Fiches-RevisionPanel/1.0 (glossaire local, usage personnel)"})
     with urllib.request.urlopen(req, timeout=10) as r:
         d = json.load(r)
     return (d.get("title") or titre,

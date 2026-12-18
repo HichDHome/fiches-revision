@@ -15,8 +15,8 @@ GUIDE_MD = os.path.join(HERE, "GUIDE.md")
 
 # Skins cibles : copie du dépôt + skin installé
 CIBLES = [
-    os.path.join(HERE, "rainmeter", "Psychodata", "@Resources"),
-    os.path.expanduser("~") + "/Documents/Rainmeter/Skins/Psychodata/@Resources",
+    os.path.join(HERE, "rainmeter", "Fiches-Revision", "@Resources"),
+    os.path.expanduser("~") + "/Documents/Rainmeter/Skins/Fiches-Revision/@Resources",
 ]
 
 CSS = """
@@ -84,10 +84,10 @@ def main():
     corps = markdown.markdown(md, extensions=["tables", "fenced_code"])
     html = f"""<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Psychodata — Guide</title><style>{CSS}</style></head>
+<title>Fiches-Revision — Guide</title><style>{CSS}</style></head>
 <body><div class="page">
 <div class="entete"><div class="pastille">P</div>
-<div><div class="t">Psychodata — Guide de l'application</div>
+<div><div class="t">Fiches-Revision — Guide de l'application</div>
 <div class="s">fiches de révision A5 · mémoire d'apprentissage · sources ouvertes</div>
 </div></div>
 {corps}

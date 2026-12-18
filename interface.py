@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """
-Interface graphique de Psychodata — fiches de révision A5 recto/verso.
+Interface graphique de Fiches-Révision — fiches de révision A5 recto/verso.
 
 Onglets :
     1. Fiche        : charger/éditer le JSON, générer le .docx
     2. Cours (PDF)  : extraire le texte d'un PDF de cours
-    3. Psychodata   : rechercher dans les sources ouvertes
+    3. Recherche    : rechercher dans les sources ouvertes
     4. Mémoire      : ce que le système a appris (glossaire, stats)
     5. Éditeur UE   : classer par UE, injecter définitions/concepts/auteurs,
                       options des dossiers
@@ -97,7 +97,7 @@ def lancer_dans_thread(fn, apres=None):
     t.start()
 
 
-# Référence à la fenêtre principale, fixée par PsychodataApp.__init__ ;
+# Référence à la fenêtre principale, fixée par FichesRevisionApp.__init__ ;
 # utilisée par lancer_dans_thread pour rappeler l'interface depuis un thread.
 racine = None
 
@@ -126,7 +126,7 @@ def ocr_pymupdf(doc, progression=None, dpi=200):
     pytesseract.pytesseract.tesseract_cmd = exe
     tessdata = os.path.join(os.environ.get("LOCALAPPDATA",
                                            os.path.expanduser("~")),
-                            "Psychodata", "tessdata")
+                            "Fiches-Revision", "tessdata")
     config = ""
     if os.path.isdir(tessdata):
         # Tesseract exige des slashs avant ; pas de guillemets (pas d'espaces)
@@ -312,7 +312,7 @@ class SectionDialog(tk.Toplevel):
         self.destroy()
 
 
-class PsychodataApp(tk.Tk):
+class FichesRevisionApp(tk.Tk):
     def __init__(self):
         super().__init__()
         try:
@@ -320,7 +320,7 @@ class PsychodataApp(tk.Tk):
             self.title(icones.titre_fenetre("fiches de révision A5"))
             icones.appliquer(self)
         except Exception:
-            self.title("Psychodata — fiches de révision A5")
+            self.title("Fiches-Révision — fiches de révision A5")
         self.geometry("980x680")
         self.minsize(860, 600)
 
@@ -337,7 +337,7 @@ class PsychodataApp(tk.Tk):
         """Rend le chemin de l'application connu des scripts du skin."""
         base = os.path.join(os.environ.get("LOCALAPPDATA",
                                            os.path.expanduser("~")),
-                            "Psychodata")
+                            "Fiches-Revision")
         try:
             os.makedirs(base, exist_ok=True)
             with open(os.path.join(base, "chemin_app.txt"), "w",
@@ -347,7 +347,7 @@ class PsychodataApp(tk.Tk):
             pass
         # màj du skin s'il est installé à l'emplacement standard
         res = os.path.join(os.path.expanduser("~"), "Documents", "Rainmeter",
-                           "Skins", "Psychodata", "@Resources")
+                           "Skins", "Fiches-Revision", "@Resources")
         if os.path.isdir(res):
             try:
                 with open(os.path.join(res, "chemin_app.txt"), "w",
@@ -419,7 +419,7 @@ class PsychodataApp(tk.Tk):
 
         self._onglet_assistant()
         self._onglet_fiches()
-        self._onglet_psychodata()
+        self._onglet_recherche()
         self._onglet_memoire()
         self._onglet_editeur()
         self._onglet_json()
@@ -859,9 +859,9 @@ class PsychodataApp(tk.Tk):
         self.statut.set(f"Fiche supprimée : {os.path.basename(chemin)}")
 
     # ------------------------------------------------------------- Onglet 2
-    def _onglet_psychodata(self):
+    def _onglet_recherche(self):
         onglet = ttk.Frame(self.notebook, padding=8)
-        self.notebook.add(onglet, text="  Psychodata  ")
+        self.notebook.add(onglet, text="  Recherche  ")
 
         haut = ttk.Frame(onglet)
         haut.pack(fill="x")
@@ -934,7 +934,7 @@ class PsychodataApp(tk.Tk):
             import icones
             return icones.nom_app()
         except Exception:
-            return "Psychodata"
+            return "Fiches-Révision"
 
     def _enregistrer_perso(self):
         try:
@@ -1094,7 +1094,7 @@ class PsychodataApp(tk.Tk):
                    command=self._injecter_depuis_source).pack(
             side="left", padx=6)
         ttk.Label(bas_inj, foreground="#555",
-                  text="Astuce : la recherche Wikipedia (onglet Psychodata) "
+                  text="Astuce : la recherche Wikipedia (onglet Recherche) "
                        "peut alimenter ce formulaire.").pack(side="left")
 
         # ---- ligne 4 : options des dossiers
@@ -1256,8 +1256,8 @@ class PsychodataApp(tk.Tk):
                                 "vérifie puis Injecter.")
 
         def travail():
-            import psychodata
-            return psychodata.resume(terme)
+            import recherche
+            return recherche.resume(terme)
 
         lancer_dans_thread(travail, apres)
 
@@ -1809,11 +1809,11 @@ class PsychodataApp(tk.Tk):
     def _recherche_travail(self, requete, sources):
         import io
         from contextlib import redirect_stdout
-        import psychodata
+        import recherche
         buf = io.StringIO()
         with redirect_stdout(buf):
-            res = psychodata.chercher(requete, sources or None)
-            psychodata.afficher(requete, res)
+            res = recherche.chercher(requete, sources or None)
+            recherche.afficher(requete, res)
         return buf.getvalue().strip()
 
     # ---------------------------------------------------------- Actions 4
@@ -1846,5 +1846,5 @@ class PsychodataApp(tk.Tk):
 
 
 if __name__ == "__main__":
-    app = PsychodataApp()
+    app = FichesRevisionApp()
     app.mainloop()

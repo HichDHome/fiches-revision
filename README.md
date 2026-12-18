@@ -1,16 +1,16 @@
-# Psychodata — fiches de révision A5 recto/verso (.docx, modifiable dans Word)
+# Fiches-Révision — fiches de révision A5 recto/verso (.docx, modifiable dans Word)
 
 > 📖 **Pour démarrer et comprendre l'application, lis le [GUIDE.md](GUIDE.md)** — cycle complet, édition par UE, mémoire, panneau Rainmeter, dépannage.
 
 ## Interface graphique
 
-Lanceur : double-clic sur **Psychodata.bat** (ou `python interface.py`).
+Lanceur : double-clic sur **Fiches-Révision.bat** (ou `python interface.py`).
 
 4 onglets :
 1. **Fiche** — charger/éditer le JSON (bouton « Nouveau (modèle) »), générer
    le .docx (la police est suggérée par la mémoire), ouvrir avec Word
 2. **Cours (PDF)** — extraire le texte d'un PDF de cours
-3. **Psychodata** — recherche dans les sources ouvertes (cases à cocher)
+3. **Fiches-Révision** — recherche dans les sources ouvertes (cases à cocher)
 4. **Mémoire** — glossaire appris, statistiques, historique
 
 ---
@@ -85,14 +85,14 @@ Types de sections :
 
 ---
 
-## Psychodata : sources ouvertes & apprentissage
+## Fiches-Révision : sources ouvertes & apprentissage
 
-### psychodata.py — moteur de sources ouvertes
+### fiches-revision.py — moteur de sources ouvertes
 
 ```bash
-python psychodata.py "dopamine"                     # toutes les sources actives
-python psychodata.py "effet Stroop" -s wikipedia_fr,pubmed
-python psychodata.py --lister                       # voir le registre
+python fiches-revision.py "dopamine"                     # toutes les sources actives
+python fiches-revision.py "effet Stroop" -s wikipedia_fr,pubmed
+python fiches-revision.py --lister                       # voir le registre
 ```
 
 Sources du registre (`sources.json`, extensible — ajoute les tiennes) :
@@ -106,13 +106,13 @@ Sources du registre (`sources.json`, extensible — ajoute les tiennes) :
 | `pubmed` | publications | 35M+ références biomédicales, neurosciences & psychiatrie |
 | `hal` | publications | Archive ouverte française, thèses et articles francophones |
 
-Autres bases ouvertes envisageables (connecteurs à ajouter dans `psychodata.py`) :
+Autres bases ouvertes envisageables (connecteurs à ajouter dans `fiches-revision.py`) :
 OpenEdition/Revues.org, Persée, Theses.fr, OSF, Zenodo, OpenCitations, PhilPapers,
 OpenStax (manuels libres). Tout ce qui a une API ouverte peut être branché.
 
 ### memoire.py — l'apprentissage entre les fiches
 
-Chaque génération enrichit la base locale `%LOCALAPPDATA%\Psychodata\memoire_psychodata.json` — hors du dépôt git, jamais versionnée (contenu dérivé des cours, sous copyright) :
+Chaque génération enrichit la base locale `%LOCALAPPDATA%\Fiches-Révision\memoire_fiches-revision.json` — hors du dépôt git, jamais versionnée (contenu dérivé des cours, sous copyright) :
 
 - **glossaire cumulé** : les définitions de chaque fiche sont mémorisées et
   dédupliquées ; une définition retrouvée identique est « confirmée » (fiabilité ↑) ;
@@ -139,7 +139,7 @@ python generateur_docx.py ma_fiche.json
 
 ### parametres.py — préférences et dossiers (local, jamais versionné)
 
-`%LOCALAPPDATA%\Psychodata\parametres.json` : dossier des fiches (JSON + .docx),
+`%LOCALAPPDATA%\Fiches-Révision\parametres.json` : dossier des fiches (JSON + .docx),
 dossier des cours extraits, liste des UE, police par défaut. Modifiable dans
 l'interface (onglet **Éditeur UE → Options**) ou en CLI :
 
@@ -156,7 +156,7 @@ L'onglet **Éditeur UE** de l'interface permet de :
   et auteurs importants, avec re-classement et suppression à la souris ;
 - **injecter des ressources** manuellement (définition, concept ou auteur
   avec sa contribution) dans une UE donnée ;
-- préremplir le formulaire depuis les sources ouvertes (`psychodata.resume`,
+- préremplir le formulaire depuis les sources ouvertes (`fiches-revision.resume`,
   ex. résumé Wikipedia) — vérifier puis « Injecter » ;
 - **configurer les dossiers** des fiches et des cours extraits.
 
@@ -165,18 +165,18 @@ automatiquement les connaissances de la fiche dans la bonne UE.
 
 ### Bouton « Nouvelle fiche » dans le panneau Rainmeter
 
-La carte Mémoire du skin Psychodata a un second bouton **Nouvelle fiche ›**
+La carte Mémoire du skin Fiches-Révision a un second bouton **Nouvelle fiche ›**
 (teal) qui ouvre directement l'interface de génération.
 
-## Panneau de bureau Rainmeter « Psychodata »
+## Panneau de bureau Rainmeter « Fiches-Révision »
 
-Psychodata dispose de son propre skin Rainmeter, à l'esthétique du skin principal
+Fiches-Révision dispose de son propre skin Rainmeter, à l'esthétique du skin principal
 (ZiskbitPanel) : panneau clair arrondi, cartes blanches, pastilles teintées,
 boutons colorés, police Segoe UI.
 
-**Installation** : copier `rainmeter/Psychodata/` dans `Documents\Rainmeter\Skins\`
+**Installation** : copier `rainmeter/Fiches-Révision/` dans `Documents\Rainmeter\Skins\`
 
-- `Psychodata.ini` — le panneau (carte Mémoire, recherche Wikipedia intégrée
+- `Fiches-Révision.ini` — le panneau (carte Mémoire, recherche Wikipedia intégrée
   avec résultats cliquables, glossaire appris, outils rapides)
 - `@Resources\Variables.inc` — couleurs, taille, requête de recherche par défaut
 - `@Resources\Stats.inc` — fourni vide (gabarit UTF-16) ; il est rempli
@@ -190,5 +190,5 @@ le nombre de fiches, de termes, d'auteurs et les dernières définitions apprise
 La recherche Wikipedia se tape directement dans le panneau (Entrée pour valider,
 3 résultats cliquables qui s'ouvrent dans le navigateur).
 
-Lancement : Rainmeter → Manage → Psychodata → Load, ou
-`python interface.py` (onglet Psychodata) pour l'écosystème complet.
+Lancement : Rainmeter → Manage → Fiches-Révision → Load, ou
+`python interface.py` (onglet Fiches-Révision) pour l'écosystème complet.

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Glossaire de Psychodata : fenêtre de consultation triée par lettre.
+"""Glossaire de Fiches-Revision : fenêtre de consultation triée par lettre.
 
 Usage :
     python glossaire_gui.py            # ouvre la fenêtre
@@ -267,7 +267,7 @@ class Glossaire(tk.Tk):
             self.title(icones.titre_fenetre("Glossaire"))
             icones.appliquer(self)
         except Exception:
-            self.title("Psychodata — Glossaire")
+            self.title("Fiches-Révision — Glossaire")
         self.geometry(f"{LARGEUR}x{HAUTEUR}")
         self.minsize(640, 420)
         GlossaireFrame(self).pack(fill="both", expand=True)

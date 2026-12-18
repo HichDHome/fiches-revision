@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Psychodata — Guide</title><style>
+<title>Fiches-Révision — Guide</title><style>
 :root {
   --paper: #f8faff; --card: #ffffff; --ink: #182742; --muted: #69778f;
   --blue: #4960ee; --teal: #219991; --line: #dde4f0;
@@ -59,12 +59,12 @@ li { margin: 3px 0; }
 </style></head>
 <body><div class="page">
 <div class="entete"><div class="pastille">P</div>
-<div><div class="t">Psychodata — Guide de l'application</div>
+<div><div class="t">Fiches-Révision — Guide de l'application</div>
 <div class="s">fiches de révision A5 · mémoire d'apprentissage · sources ouvertes</div>
 </div></div>
-<h1>Guide Psychodata — comprendre et utiliser l'application</h1>
+<h1>Guide Fiches-Révision — comprendre et utiliser l'application</h1>
 <blockquote>
-<p><strong>Psychodata</strong> transforme tes PDF de cours en fiches de révision A5
+<p><strong>Fiches-Révision</strong> transforme tes PDF de cours en fiches de révision A5
 recto/verso (fichiers Word modifiables), apprend au fil des générations,
 interroge des sources ouvertes en psychologie, et affiche tout ça sur ton
 bureau via un panneau Rainmeter.</p>
@@ -234,8 +234,8 @@ tableau) et <code>"largeurs": [0.3, 0.7]</code> (répartition des colonnes).</p>
 <li><strong>rafraîchit le panneau Rainmeter</strong> (stats + dernières définitions).</li>
 </ol>
 <p>Où vivent les données (tout est local, jamais versionné) :</p>
-<pre><code>%LOCALAPPDATA%\Psychodata\memoire_psychodata.json   ← la base d'apprentissage
-%LOCALAPPDATA%\Psychodata\parametres.json           ← dossiers, UE, préférences
+<pre><code>%LOCALAPPDATA%\Fiches-Révision\memoire_psychodata.json   ← la base d'apprentissage
+%LOCALAPPDATA%\Fiches-Révision\parametres.json           ← dossiers, UE, préférences
 </code></pre>
 <p>En ligne de commande :</p>
 <pre><code class="language-bash">python memoire.py --stats              # ce que le système a appris
@@ -244,7 +244,7 @@ python memoire.py --glossaire synapse  # une entrée précise
 python parametres.py --dossier &quot;D:\Mes\Fiches&quot;
 </code></pre>
 <hr />
-<h2>6. L'onglet « Psychodata » — les sources ouvertes</h2>
+<h2>6. L'onglet « Fiches-Révision » — les sources ouvertes</h2>
 <p>Le moteur (<code>psychodata.py</code> + <code>sources.json</code>) interroge des bases libres :</p>
 <table>
 <thead>
@@ -291,7 +291,7 @@ python parametres.py --dossier &quot;D:\Mes\Fiches&quot;
 Les résultats se retrouvent aussi dans l'éditeur (bouton d'injection).</p>
 <hr />
 <h2>7. Le panneau Rainmeter</h2>
-<p>Le panneau de bureau (<code>Documents\Rainmeter\Skins\Psychodata</code>) reprend
+<p>Le panneau de bureau (<code>Documents\Rainmeter\Skins\Fiches-Révision</code>) reprend
 l'esthétique de ton skin principal :</p>
 <ul>
 <li><strong>carte Mémoire</strong> : fiches, termes, confirmations, auteurs — bouton
@@ -302,7 +302,7 @@ l'esthétique de ton skin principal :</p>
 <li><strong>Glossaire appris</strong> : les 8 dernières définitions les plus confirmées ;</li>
 <li><strong>Outils rapides</strong> : interface complète, dossier des fiches, rechargement.</li>
 </ul>
-<p>Installation à partir du dépôt : copier <code>rainmeter/Psychodata/</code> dans
+<p>Installation à partir du dépôt : copier <code>rainmeter/Fiches-Révision/</code> dans
 <code>Documents\Rainmeter\Skins\</code>.</p>
 <hr />
 <h2>8. Arborescence du projet</h2>
@@ -314,7 +314,7 @@ l'esthétique de ton skin principal :</p>
 ├── psychodata.py         ← moteur de sources ouvertes
 ├── sources.json          ← registre des sources (actif/inactif)
 ├── extraire_texte.py     ← extraction PDF en CLI
-├── rainmeter/Psychodata/ ← le skin (Stats.inc fourni vide)
+├── rainmeter/Fiches-Révision/ ← le skin (Stats.inc fourni vide)
 ├── README.md             ← vue technique
 └── GUIDE.md              ← ce guide
 </code></pre>
@@ -359,7 +359,7 @@ ta machine.</p>
   défaut tout ce qui est dérivé des cours (<code>cours*.json</code>, <code>*_fiche.docx</code>,
   <code>*.pdf</code>, aperçus…).</li>
 <li>La base mémoire et les paramètres vivent dans
-  <code>%LOCALAPPDATA%\Psychodata\</code>, <strong>hors du dépôt</strong>.</li>
+  <code>%LOCALAPPDATA%\Fiches-Révision\</code>, <strong>hors du dépôt</strong>.</li>
 <li>Le skin versionné contient un <code>Stats.inc</code> <strong>vide</strong> ; il se remplit
   localement à chaque fiche.</li>
 </ul>

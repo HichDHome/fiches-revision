@@ -1,4 +1,4 @@
-# Recherche Wikipedia depuis le panneau Psychodata.
+# Recherche Wikipedia depuis le panneau Fiches-Revision.
 # Le clic sur le champ ouvre une boite de saisie ; le script interroge
 # l'API Wikipedia puis ecrit resultats.inc (variables lues par le skin,
 # qui se recharge automatiquement quand le fichier change).
@@ -10,7 +10,7 @@ param(
 
 if (-not $terme) {
     Add-Type -AssemblyName Microsoft.VisualBasic
-    $t = [Microsoft.VisualBasic.Interaction]::InputBox("Terme a chercher sur Wikipedia :", "Recherche Psychodata", $current)
+    $t = [Microsoft.VisualBasic.Interaction]::InputBox("Terme a chercher sur Wikipedia :", "Recherche Fiches-Revision", $current)
 } else {
     $t = $terme
 }
@@ -21,7 +21,7 @@ if ($t -ne $null) {
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
             $enc = [uri]::EscapeDataString($t)
             $api = "https://fr.wikipedia.org/w/api.php?action=query&list=search&srsearch=$enc&format=json&srlimit=3&utf8=1"
-            $headers = @{ 'User-Agent' = 'PsychodataPanel/1.0 (panneau de fiches, usage local)' }
+            $headers = @{ 'User-Agent' = 'Fiches-RevisionPanel/1.0 (panneau de fiches, usage local)' }
             $rep = Invoke-RestMethod -Uri $api -Headers $headers -TimeoutSec 10
             $lignes = @('[Variables]')
             for ($i = 0; $i -lt 3; $i++) {
@@ -39,7 +39,7 @@ if ($t -ne $null) {
             [IO.File]::WriteAllText($fichier, $contenu, (New-Object System.Text.UnicodeEncoding($false, $true)))
         } catch {
             Add-Type -AssemblyName PresentationFramework
-            [System.Windows.MessageBox]::Show("Recherche impossible : " + $_.Exception.Message, "Psychodata") | Out-Null
+            [System.Windows.MessageBox]::Show("Recherche impossible : " + $_.Exception.Message, "Fiches-Revision") | Out-Null
         }
     }
 }

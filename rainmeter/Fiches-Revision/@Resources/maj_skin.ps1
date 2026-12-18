@@ -1,12 +1,12 @@
-# Met a jour les stats du skin Psychodata depuis la memoire, puis rafraichit.
+# Met a jour les stats du skin Fiches-Revision depuis la memoire, puis rafraichit.
 import os
 import sys
 
 # chemin de l'application : ecrit par l'installeur et l'appli
-# (%LOCALAPPDATA%\Psychodata\chemin_app.txt), repli : dossier courant
+# (%LOCALAPPDATA%\Fiches-Revision\chemin_app.txt), repli : dossier courant
 candidats = [
     os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")),
-                 "Psychodata", "chemin_app.txt"),
+                 "Fiches-Revision", "chemin_app.txt"),
     os.path.join(os.path.dirname(os.path.abspath(__file__)),
                  "chemin_app.txt"),
 ]

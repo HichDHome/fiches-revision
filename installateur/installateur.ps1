@@ -1,4 +1,4 @@
-﻿# Installeur standalone Psychodata — installateur.ps1
+﻿# Installeur standalone Fiches-Revision — installateur.ps1
 # Application genenerique de fiches de revision + Encyclo (glossaire appris).
 # Independent de tout systeme externe : aucune dependance a Ziskbit.
 #
@@ -22,7 +22,7 @@ $racine = Split-Path -Parent $PSScriptRoot     # racine du depot
 if (-not (Test-Path (Join-Path $racine "interface.py"))) {
     $racine = $PSScriptRoot }                   # paquet ZIP : tout au meme niveau
 
-function Log($msg) { Write-Host "[Psychodata] $msg" }
+function Log($msg) { Write-Host "[Fiches-Revision] $msg" }
 
 # ---------------------------------------------------------------- 1. Python
 function TrouverPython {
@@ -74,7 +74,7 @@ if ($LASTEXITCODE -ne 0) { throw "Echec de l'installation des dependances." }
 # ------------------------------------------------- 3. Copie de l'application
 $dossierApp = if ($DossierTest) { $DossierTest }
               elseif ($DossierApp) { $DossierApp }
-              else { Join-Path $env:LOCALAPPDATA "Psychodata\app" }
+              else { Join-Path $env:LOCALAPPDATA "Fiches-Revision\app" }
 Log "Installation de l'application dans $dossierApp"
 New-Item -ItemType Directory -Force -Path $dossierApp | Out-Null
 
@@ -82,6 +82,7 @@ $fichiers = @(
     "interface.py", "memoire.py", "parametres.py", "analyser_cours.py",
     "lire_documents.py", "generateur_docx.py", "apprendre_wiki.py",
     "extraire_texte.py", "glossaire_gui.py", "icones.py", "generer_icones.py",
+    "recherche.py",
     "sources.json", "requirements.txt", "LISEZMOI.md")
 foreach ($f in $fichiers) {
     $src = Join-Path $racine $f
@@ -93,13 +94,13 @@ if (Test-Path $srcIcones) {
     Copy-Item $srcIcones (Join-Path $dossierApp "icones") -Recurse -Force
 }
 # memoriser le chemin de l'appli (pour les scripts du skin)
-Set-Content -Path (Join-Path $env:LOCALAPPDATA "Psychodata\chemin_app.txt") `
+Set-Content -Path (Join-Path $env:LOCALAPPDATA "Fiches-Revision\chemin_app.txt") `
     -Value $dossierApp -Encoding UTF8
 
 # ------------------------------------------------------------- 4. Le skin
 $docs = [Environment]::GetFolderPath("MyDocuments")
-$skinCible = Join-Path $docs "Rainmeter\Skins\Psychodata"
-$skinSrc = Join-Path $racine "rainmeter\Psychodata"
+$skinCible = Join-Path $docs "Rainmeter\Skins\Fiches-Revision"
+$skinSrc = Join-Path $racine "rainmeter\Fiches-Revision"
 if (Test-Path $skinSrc) {
     Log "Installation du skin Rainmeter dans $skinCible"
     New-Item -ItemType Directory -Force -Path $skinCible | Out-Null
@@ -139,7 +140,7 @@ if (RainmeterInstalle) {
     $rm = "$env:ProgramW6432\Rainmeter\Rainmeter.exe"
     if (-not (Test-Path $rm)) { $rm = "$env:ProgramFiles\Rainmeter\Rainmeter.exe" }
     try {
-        & $rm "!ActivateConfig" "Psychodata" "Psychodata.ini" 2>$null
+        & $rm "!ActivateConfig" "Fiches-Revision" "Fiches-Revision.ini" 2>$null
     } catch {}
 }
 
@@ -152,12 +153,12 @@ if (-not $SansRaccourcis -and -not $DossierTest) {
     foreach ($lieu in @(
         [Environment]::GetFolderPath("Desktop"),
         (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"))) {
-        $lnk = $wsh.CreateShortcut((Join-Path $lieu "Psychodata.lnk"))
+        $lnk = $wsh.CreateShortcut((Join-Path $lieu "Fiches-Révision.lnk"))
         $lnk.TargetPath = $pyw
         $lnk.Arguments = "`"$dossierApp\interface.py`""
         $lnk.WorkingDirectory = $dossierApp
         $lnk.IconLocation = Join-Path $dossierApp "icones\psi.png,0"
-        $lnk.Description = "Psychodata — fiches de revision + Encyclo"
+        $lnk.Description = "Fiches-Révision — fiches de revision + Encyclo"
         $lnk.Save()
     }
     Log "Raccourcis crees (Bureau + Menu Demarrer)."
@@ -166,7 +167,7 @@ if (-not $SansRaccourcis -and -not $DossierTest) {
 # ------------------------------------------------------------- 7. Fini
 Log "Installation terminee !"
 if (-not $DossierTest) {
-    $lancer = Read-Host "Lancer Psychodata maintenant ? [O/n]"
+    $lancer = Read-Host "Lancer Fiches-Révision maintenant ? [O/n]"
     if ($lancer -notmatch "^[nN]") {
         Start-Process -FilePath $python `
             -ArgumentList "`"$dossierApp\interface.py`"" `

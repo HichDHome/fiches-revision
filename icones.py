@@ -2,7 +2,7 @@
 """Personnalisation de l'application : nom affiché + icône de fenêtre.
 
 Le nom et l'icône choisis sont stockés dans parametres.json
-(%LOCALAPPDATA%/Psychodata) — hors du dépôt, propres à chaque utilisateur.
+(%LOCALAPPDATA%/Fiches-Revision) — hors du dépôt, propres à chaque utilisateur.
 Les icônes disponibles sont les PNG du dossier icones/.
 """
 import os
@@ -27,8 +27,8 @@ ICONE_DEFAUT = "psi"
 
 
 def nom_app():
-    """Nom personnalisé de l'application (défaut : Psychodata)."""
-    return parametres.charger().get("nom_app") or "Psychodata"
+    """Nom personnalisé de l'application (défaut : Fiches-Revision)."""
+    return parametres.charger().get("nom_app") or "Fiches-Révision"
 
 
 def cle_icone():
@@ -76,7 +76,7 @@ def vignette(cle, taille=None):
 def enregistrer(nom, cle):
     """Enregistre le nom et l'icône dans parametres.json."""
     p = parametres.charger()
-    p["nom_app"] = (nom or "").strip() or "Psychodata"
+    p["nom_app"] = (nom or "").strip() or "Fiches-Révision"
     if cle in ICONES:
         p["icone"] = cle
     parametres.sauvegarder(p)

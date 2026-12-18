@@ -1,6 +1,6 @@
-# Guide Psychodata — comprendre et utiliser l'application
+# Guide Fiches-Révision — comprendre et utiliser l'application
 
-> **Psychodata** transforme tes PDF de cours en fiches de révision A5
+> **Fiches-Révision** transforme tes PDF de cours en fiches de révision A5
 > recto/verso (fichiers Word modifiables), apprend au fil des générations,
 > interroge des sources ouvertes en psychologie, et affiche tout ça sur ton
 > bureau via un panneau Rainmeter.
@@ -132,8 +132,8 @@ C'est là que la mémoire s'organise et se nourrit :
 Où vivent les données (tout est local, jamais versionné) :
 
 ```
-%LOCALAPPDATA%\Psychodata\memoire_psychodata.json   ← la base d'apprentissage
-%LOCALAPPDATA%\Psychodata\parametres.json           ← dossiers, UE, préférences
+%LOCALAPPDATA%\Fiches-Révision\memoire_fiches-revision.json   ← la base d'apprentissage
+%LOCALAPPDATA%\Fiches-Révision\parametres.json           ← dossiers, UE, préférences
 ```
 
 En ligne de commande :
@@ -147,9 +147,9 @@ python parametres.py --dossier "D:\Mes\Fiches"
 
 ---
 
-## 6. L'onglet « Psychodata » — les sources ouvertes
+## 6. L'onglet « Fiches-Révision » — les sources ouvertes
 
-Le moteur (`psychodata.py` + `sources.json`) interroge des bases libres :
+Le moteur (`fiches-revision.py` + `sources.json`) interroge des bases libres :
 
 | Source | Contenu | État |
 |---|---|---|
@@ -167,7 +167,7 @@ Les résultats se retrouvent aussi dans l'éditeur (bouton d'injection).
 
 ## 7. Le panneau Rainmeter
 
-Le panneau de bureau (`Documents\Rainmeter\Skins\Psychodata`) reprend
+Le panneau de bureau (`Documents\Rainmeter\Skins\Fiches-Révision`) reprend
 l'esthétique de ton skin principal :
 
 - **carte Mémoire** : fiches, termes, confirmations, auteurs — bouton
@@ -178,7 +178,7 @@ l'esthétique de ton skin principal :
 - **Glossaire appris** : les 8 dernières définitions les plus confirmées ;
 - **Outils rapides** : interface complète, dossier des fiches, rechargement.
 
-Installation à partir du dépôt : copier `rainmeter/Psychodata/` dans
+Installation à partir du dépôt : copier `rainmeter/Fiches-Révision/` dans
 `Documents\Rainmeter\Skins\`.
 
 ---
@@ -191,10 +191,10 @@ fiches-revision/
 ├── generateur_docx.py    ← JSON → .docx A5 (code couleur inclus)
 ├── memoire.py            ← l'apprentissage persistant
 ├── parametres.py         ← dossiers et préférences (local)
-├── psychodata.py         ← moteur de sources ouvertes
+├── fiches-revision.py         ← moteur de sources ouvertes
 ├── sources.json          ← registre des sources (actif/inactif)
 ├── extraire_texte.py     ← extraction PDF en CLI
-├── rainmeter/Psychodata/ ← le skin (Stats.inc fourni vide)
+├── rainmeter/Fiches-Révision/ ← le skin (Stats.inc fourni vide)
 ├── README.md             ← vue technique
 └── GUIDE.md              ← ce guide
 ```
@@ -223,6 +223,6 @@ ta machine.
   défaut tout ce qui est dérivé des cours (`cours*.json`, `*_fiche.docx`,
   `*.pdf`, aperçus…).
 - La base mémoire et les paramètres vivent dans
-  `%LOCALAPPDATA%\Psychodata\`, **hors du dépôt**.
+  `%LOCALAPPDATA%\Fiches-Révision\`, **hors du dépôt**.
 - Le skin versionné contient un `Stats.inc` **vide** ; il se remplit
   localement à chaque fiche.
