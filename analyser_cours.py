@@ -215,7 +215,9 @@ def _dedupe(seq):
     return res
 
 
-def analyser(texte, auteurs_supplementaires=()):
+def analyser(texte, auteurs_supplementaires=(), auteurs_defaut=None):
+    """auteurs_defaut : None = liste psychologie intégrée ; liste vide []
+    = n'utiliser que les auteurs appris (appli générique)."""
     """Retourne {'notions': [...], 'definitions': [(terme, def)],
     'theories': [...], 'auteurs': [...], 'courants': [...]}."""
     texte_n = _sans_accents(texte.lower())
@@ -250,7 +252,8 @@ def analyser(texte, auteurs_supplementaires=()):
             theories.append(t)
 
     auteurs = []
-    for nom in list(AUTEURS_CONNUS) + list(auteurs_supplementaires):
+    for nom in list(auteurs_defaut if auteurs_defaut is not None
+                    else AUTEURS_CONNUS) + list(auteurs_supplementaires):
         motif = r"\b" + re.escape(_sans_accents(nom.lower())) + r"\b"
         if re.search(motif, texte_n):
             auteurs.append(nom)

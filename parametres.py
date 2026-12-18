@@ -31,6 +31,8 @@ DEFAUTS = {
     "ues": list(UES_DEFAUT),
     # police par défaut si la mémoire n'a pas encore de suggestion
     "police_defaut": None,
+    # discipline choisie au premier lancement (appli générique)
+    "discipline": None,
     # personnalisation : nom affiché de l'appli + icône de fenêtre
     "nom_app": "Psychodata",
     "icone": "psi",

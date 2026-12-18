@@ -24,7 +24,7 @@ import traceback
 import webbrowser
 
 import tkinter as tk
-from tkinter import filedialog, messagebox, scrolledtext, ttk
+from tkinter import filedialog, messagebox, scrolledtext, simpledialog, ttk
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 os.chdir(DOSSIER)
@@ -330,6 +330,77 @@ class PsychodataApp(tk.Tk):
         self.chemin_json = None
         self.data = json.loads(MODELE_JSON)
         self._construire_ui()
+        self._ecrire_chemin_app()
+        self._premier_lancement()
+
+    def _ecrire_chemin_app(self):
+        """Rend le chemin de l'application connu des scripts du skin."""
+        base = os.path.join(os.environ.get("LOCALAPPDATA",
+                                           os.path.expanduser("~")),
+                            "Psychodata")
+        try:
+            os.makedirs(base, exist_ok=True)
+            with open(os.path.join(base, "chemin_app.txt"), "w",
+                      encoding="utf-8") as f:
+                f.write(DOSSIER)
+        except OSError:
+            pass
+        # màj du skin s'il est installé à l'emplacement standard
+        res = os.path.join(os.path.expanduser("~"), "Documents", "Rainmeter",
+                           "Skins", "Psychodata", "@Resources")
+        if os.path.isdir(res):
+            try:
+                with open(os.path.join(res, "chemin_app.txt"), "w",
+                          encoding="utf-8") as f:
+                    f.write(DOSSIER)
+            except OSError:
+                pass
+
+    def _premier_lancement(self):
+        """Première ouverture : l'utilisateur choisit SA discipline —
+        l'application est générique, c'est lui qui l'entraîne."""
+        try:
+            import parametres
+            p = parametres.charger()
+        except Exception:
+            return
+        if p.get("discipline"):
+            return
+        disc = simpledialog.askstring(
+            "Bienvenue — votre Encyclo",
+            "Dans quelle discipline allez-vous entraîner l'application ?\n\n"
+            "Exemples : Administration systèmes et réseaux, Psychologie, "
+            "Droit, Médecine…\n\n(Ce choix peut être changé plus tard via "
+            "les UE dans l'onglet Fiche.)",
+            parent=self)
+        if disc and disc.strip():
+            disc = disc.strip()
+            p["discipline"] = disc
+            ues = p.get("ues") or ["Général"]
+            if disc not in ues:
+                ues.insert(1, disc)     # juste après « Général »
+            p["ues"] = ues
+            try:
+                parametres.sauvegarder(p)
+                self.f_ue_combo["values"] = parametres.ues()
+                self.f_ue.set(disc)
+            except Exception:
+                pass
+            self.statut.set(f"Discipline choisie : {disc} — nourrissez "
+                            "votre Encyclo !")
+        # nom de l'application proposé au passage
+        try:
+            import icones
+            nom = simpledialog.askstring(
+                "Personnaliser",
+                "Nom affiché de l'application ?\n(vide = garder "
+                f"« {icones.nom_app()} »)",
+                parent=self)
+            if nom and nom.strip():
+                icones.enregistrer(nom.strip(), None)
+                self.title(icones.titre_fenetre("fiches de révision A5"))
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------ UI
     def _construire_ui(self):
@@ -380,12 +451,15 @@ class PsychodataApp(tk.Tk):
 
         # ---- cours (PDF) : extraction + options, intégré à la fiche
         pdf = ttk.LabelFrame(
-            onglet, text="Cours (PDF) — extraire puis générer la fiche",
+            onglet, text="Documents de cours — extraire puis générer la fiche",
             padding=6)
         pdf.pack(fill="x")
         r_pdf = ttk.Frame(pdf); r_pdf.pack(fill="x", pady=2)
-        ttk.Button(r_pdf, text="Choisir un PDF de cours…",
+        ttk.Button(r_pdf, text="Choisir des documents…",
                    command=self._choisir_pdf).pack(side="left")
+        ttk.Label(r_pdf, foreground="#888",
+                  text="(PDF, Word, OneNote, texte — plusieurs possibles)"
+                  ).pack(side="left", padx=4)
         self.chemin_pdf = tk.StringVar(value="")
         ttk.Label(r_pdf, textvariable=self.chemin_pdf, foreground="#555"
                   ).pack(side="left", padx=8)
@@ -1314,7 +1388,7 @@ class PsychodataApp(tk.Tk):
             try:
                 with redirect_stdout(buf):
                     generateur_docx.generate(data, essai, police)
-                return essai, buf.getvalue().strip()
+                break
             except PermissionError:
                 n += 1
                 if n > 10:
@@ -1323,6 +1397,16 @@ class PsychodataApp(tk.Tk):
                         "déjà ouvert (dans Word ?). Fermez-le, puis "
                         "relancez la génération.") from None
                 essai = os.path.join(dossier, f"{base} ({n}).docx")
+        # auto-sauvegarde de la fiche en JSON à côté du .docx : la fiche
+        # reste rechargeable/éditable, et la mémoire garde l'entraînement
+        json_path = essai[:-5] + ".json"
+        try:
+            with open(json_path, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            self.chemin_json = json_path
+        except OSError:
+            json_path = ""
+        return essai, buf.getvalue().strip()
 
     # ------------------------------------------- complétion Wikipédia
     def _completer_wikipedia(self):
@@ -1466,23 +1550,32 @@ class PsychodataApp(tk.Tk):
 
     # ---------------------------------------------------------- Actions 2
     def _choisir_pdf(self):
-        chemin = filedialog.askopenfilename(
-            title="Choisir un PDF de cours", filetypes=[("PDF", "*.pdf")])
-        if not chemin:
+        """Choix d'un ou plusieurs documents (PDF, Word, OneNote, texte)
+        à extraire en une seule fiche."""
+        import lire_documents
+        chemins = filedialog.askopenfilenames(
+            title="Choisir un ou plusieurs documents de cours",
+            filetypes=lire_documents.MOTIF_FICHIERS)
+        if not chemins:
             return
-        self.chemin_pdf.set(chemin)
-        self._chemin_pdf_courant = chemin
+        self.chemins_documents = list(chemins)
+        self.chemin_pdf.set(" + ".join(
+            os.path.basename(c) for c in self.chemins_documents))
         self._texte_extrait = None
-        self.statut.set("PDF choisi — cliquez « Extraire et remplir la fiche ».")
+        n = len(self.chemins_documents)
+        self.statut.set(f"{n} document(s) choisi(s) — cliquez "
+                        "« Extraire et remplir la fiche ».")
 
     def _extraire_et_remplir(self):
-        """Extrait le texte du PDF choisi (barre de progression), analyse
-        les notions/définitions/théories/auteurs/courants cochés, puis
-        remplit les sections de la fiche."""
-        chemin = getattr(self, "_chemin_pdf_courant", "")
-        if not chemin:
+        """Extrait le texte des documents choisis (barre de progression),
+        analyse les notions/définitions/théories/auteurs/courants cochés,
+        puis remplit les sections de la fiche."""
+        chemins = getattr(self, "chemins_documents", [])
+        if not chemins:
             messagebox.showinfo(
-                "Aucun PDF", "Choisissez d'abord un PDF de cours.")
+                "Aucun document",
+                "Choisissez d'abord un ou plusieurs documents de cours "
+                "(PDF, Word, OneNote, texte).")
             return
         self.statut.set("Extraction du texte…")
         self.demarrer_progression()
@@ -1500,23 +1593,36 @@ class PsychodataApp(tk.Tk):
                 return
             self._texte_extrait = res
             self.statut.set(f"Texte extrait ({len(res)} caractères) : "
-                            f"{os.path.basename(chemin)}")
+                            f"{len(chemins)} document(s).")
             self._remplir_sections_depuis_texte(res)
 
-        lancer_dans_thread(
-            lambda: self._extraire_travail(chemin, progression), apres)
+        def travail():
+            import lire_documents
+            return lire_documents.extraire_plusieurs(chemins, progression)
+
+        lancer_dans_thread(travail, apres)
 
     def _remplir_sections_depuis_texte(self, texte):
         """Analyse le texte et construit les sections de la fiche."""
         import analyser_cours
         auteurs_connus = []
+        discipline = ""
         try:
+            import parametres
+            discipline = parametres.charger().get("discipline") or ""
             import memoire
             m = memoire.charger()
             auteurs_connus = [e["nom"] for e in m.get("auteurs", {}).values()]
         except Exception:
             pass
-        res = analyser_cours.analyser(texte, auteurs_connus)
+        # l'appli est générique : la liste d'auteurs intégrée (psychologie)
+        # ne sert que si la discipline s'y prête ; sinon, seuls les auteurs
+        # appris par l'utilisateur sont recherchés
+        if "psycho" in (discipline + " " + " ".join(auteurs_connus)).lower():
+            defaut = None                      # liste intégrée
+        else:
+            defaut = []                        # générique
+        res = analyser_cours.analyser(texte, auteurs_connus, defaut)
         cases = self.cases_extraction
         auto_titres = {"Concepts et notions clés",
                        "Notions et concepts clés", "Définitions",
@@ -1570,9 +1676,9 @@ class PsychodataApp(tk.Tk):
         placeholder_num = self.f_numero.get().strip() in ("...", "…", "")
         try:
             import parametres
+            premier = getattr(self, "chemins_documents", [""])[0]
             en_tete = analyser_cours.detecter_en_tete(
-                texte, os.path.basename(self._chemin_pdf_courant),
-                parametres.ues())
+                texte, os.path.basename(premier), parametres.ues())
         except Exception:
             en_tete = {}
         if en_tete.get("numero") and placeholder_num:
@@ -1589,9 +1695,11 @@ class PsychodataApp(tk.Tk):
         if en_tete.get("sous_titre") and placeholder_st:
             self.f_sous_titre.set(en_tete["sous_titre"])
 
-        if not self.f_titre.get().strip():
-            self.f_titre.set(os.path.splitext(
-                os.path.basename(self._chemin_pdf_courant))[0])
+        if not self.f_titre.get().strip() \
+                or self.f_titre.get().strip() == "CM N°X — Intitulé du cours":
+            premier = getattr(self, "chemins_documents", [""])[0]
+            if premier:
+                self.f_titre.set(os.path.splitext(os.path.basename(premier))[0])
         self._formulaire_vers_data()
         self._maj_arbre_sections()
         total = sum(len(res[k]) for k in ("notions", "theories", "auteurs",
