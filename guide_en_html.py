@@ -86,9 +86,9 @@ def main():
 <html lang="fr"><head><meta charset="utf-8">
 <title>Fiches-Revision — Guide</title><style>{CSS}</style></head>
 <body><div class="page">
-<div class="entete"><div class="pastille">P</div>
+<div class="entete"><div class="pastille">F</div>
 <div><div class="t">Fiches-Revision — Guide de l'application</div>
-<div class="s">fiches de révision A5 · mémoire d'apprentissage · sources ouvertes</div>
+<div class="s">fiches de révision A4 paysage · mémoire d'apprentissage · sources ouvertes</div>
 </div></div>
 {corps}
 </div></body></html>"""

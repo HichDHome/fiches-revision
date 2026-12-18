@@ -8,13 +8,13 @@ entraîne l'application avec ses propres documents.
 ## Installation (un simple utilisateur)
 
 1. Dézipper le paquet (ou cloner le dépôt).
-2. Double-cliquer sur `installateur\Installer-Fiches-Révision.bat`.
+2. Double-cliquer sur `installateur\Installer-Fiches-Revision.bat`.
 3. L'installeur :
    - installe Python si nécessaire (avec tkinter, silencieux) ;
    - installe les dépendances (roues locales hors ligne si présentes
      dans `installateur\wheels\`, sinon depuis PyPI, une seule fois) ;
-   - copie l'application dans `%LOCALAPPDATA%\Fiches-Révision\app` ;
-   - installe le skin Rainmeter « Fiches-Révision » dans `Documents\Rainmeter\Skins` ;
+   - copie l'application dans `%LOCALAPPDATA%\Fiches-Revision\app` ;
+   - installe le skin Rainmeter « Fiches-Revision » dans `Documents\Rainmeter\Skins` ;
    - propose d'installer Rainmeter s'il est absent (téléchargement officiel) ;
    - crée les raccourcis Bureau + Menu Démarrer ;
    - propose de lancer l'application.
@@ -37,7 +37,7 @@ sont téléchargés par l'installeur s'ils manquent).
 ## Confidentialité
 
 Aucun contenu de document n'est stocké dans le dépôt ni partagé :
-mémoire et paramètres vivent dans `%LOCALAPPDATA%\Fiches-Révision`.
+mémoire et paramètres vivent dans `%LOCALAPPDATA%\Fiches-Revision`.
 
 ## Désinstallation
 

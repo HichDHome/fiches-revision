@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Fiches-Révision — Guide</title><style>
+<title>Fiches-Revision — Guide</title><style>
 :root {
   --paper: #f8faff; --card: #ffffff; --ink: #182742; --muted: #69778f;
   --blue: #4960ee; --teal: #219991; --line: #dde4f0;
@@ -58,57 +58,114 @@ li { margin: 3px 0; }
 .entete .s { color: var(--muted); font-size: 12px; }
 </style></head>
 <body><div class="page">
-<div class="entete"><div class="pastille">P</div>
-<div><div class="t">Fiches-Révision — Guide de l'application</div>
-<div class="s">fiches de révision A5 · mémoire d'apprentissage · sources ouvertes</div>
+<div class="entete"><div class="pastille">F</div>
+<div><div class="t">Fiches-Revision — Guide de l'application</div>
+<div class="s">fiches de révision A4 paysage · mémoire d'apprentissage · sources ouvertes</div>
 </div></div>
 <h1>Guide Fiches-Révision — comprendre et utiliser l'application</h1>
 <blockquote>
-<p><strong>Fiches-Révision</strong> transforme tes PDF de cours en fiches de révision A5
-recto/verso (fichiers Word modifiables), apprend au fil des générations,
-interroge des sources ouvertes en psychologie, et affiche tout ça sur ton
-bureau via un panneau Rainmeter.</p>
+<p><strong>Fiches-Révision</strong> est une application <strong>générique</strong> de fiches de révision :
+elle transforme tes documents de cours (PDF, Word, OneNote, texte) en fiches
+A4 paysage (2 pages : recto/verso côte à côte, fichiers Word modifiables),
+apprend au fil des générations via son « Encyclo » (glossaire évolutif),
+interroge des sources ouvertes (Wikipédia, OpenAlex, PubMed…), et affiche
+tes stats sur le bureau via un panneau Rainmeter.</p>
+<p>C'est <strong>toi</strong> qui choisis la discipline : psychologie, administration
+systèmes et réseaux, droit, médecine… L'application ne pré-suppose rien.</p>
 </blockquote>
 <hr />
 <h2>1. L'idée générale</h2>
-<pre><code>PDF de cours ──► texte extrait ──► fiche JSON ──► .docx A5 (2 pages)
-                                      │
-                                      ▼
-                                 MÉMOIRE (apprentissage)
-                                      │
-        ┌─────────────────────────────┼─────────────────────────┐
-        ▼                             ▼                         ▼
-  glossaire cumulé            suggestion de police       panneau Rainmeter
-  (définitions, concepts,     (la bonne taille du        (stats + recherche
-  auteurs) classés par UE     premier coup)              Wikipedia en direct)
+<pre><code>Documents de cours ──► texte extrait ──► fiche JSON ──► .docx A4 paysage
+(PDF, Word, OneNote,      (OCR auto si      (formulaire     (2 pages :
+ texte — plusieurs          PDF scanné)       visuel)         recto | verso)
+ à la fois)                    │                │
+                               ▼                ▼
+                          MÉMOIRE (apprentissage persistant)
+                               │
+        ┌──────────────────────┼──────────────────────┐
+        ▼                      ▼                      ▼
+  glossaire cumulé       suggestion de police     panneau Rainmeter
+  (définitions,          (la bonne taille du      (stats + recherche
+  concepts, auteurs)     premier coup)            Wikipédia en direct)
 </code></pre>
 <p>Chaque fiche générée <strong>enrichit la mémoire</strong> : plus tu génères, plus le
 système est pertinent (définitions confirmées, police adaptée d'entrée de
 jeu, glossaire consultable).</p>
 <hr />
-<h2>2. Le cycle complet, étape par étape</h2>
-<h3>Étape 1 — Extraire le texte du PDF (onglet « Cours (PDF) »)</h3>
+<h2>2. Installation</h2>
+<h3>Utilisateur final (paquet standalone)</h3>
 <ol>
-<li>Clique <strong>Choisir un PDF de cours…</strong></li>
-<li>Le texte apparaît ; clique <strong>Enregistrer le texte (.txt)</strong> — il va dans le
-   dossier des cours (configurable dans l'onglet Éditeur UE → Options).</li>
+<li>Dézippe le paquet <code>Fiches-Revision-standalone.zip</code> où tu veux.</li>
+<li>Double-clique sur <code>installateur\Installer-Fiches-Revision.bat</code>.</li>
+<li>L'installeur s'occupe de tout :</li>
+<li>installe Python s'il manque (silencieux) ;</li>
+<li>installe les dépendances (roues locales si présentes dans
+     <code>installateur\wheels\</code>, sinon depuis PyPI — connexion requise une fois) ;</li>
+<li>copie l'application dans <code>%LOCALAPPDATA%\Fiches-Revision\app</code> ;</li>
+<li>installe le skin Rainmeter dans <code>Documents\Rainmeter\Skins\Fiches-Revision</code> ;</li>
+<li>propose d'installer Rainmeter s'il est absent ;</li>
+<li>crée les raccourcis Bureau + Menu Démarrer, puis lance l'appli.</li>
 </ol>
-<h3>Étape 2 — Préparer la fiche JSON (onglet « Fiche »)</h3>
+<h3>Au premier lancement</h3>
 <ol>
-<li>Clique <strong>Nouveau (modèle)</strong> : un squelette vierge se charge.</li>
-<li>Remplis le contenu (voir « Anatomy d'une fiche » plus bas).</li>
-<li>le champ <strong><code>"ue"</code></strong> classe automatiquement les connaissances de la fiche
-     dans la bonne Unité d'enseignement ;</li>
-<li>le champ <strong><code>"couleur"</code></strong> (optionnel) force la couleur d'une section,
-     sinon le code couleur du modèle s'applique par numéro.</li>
-<li><strong>Enregistrer le JSON</strong>, puis <strong>Générer la fiche .docx</strong>.</li>
+<li>L'appli te demande <strong>ta discipline</strong> (ex. « Administration systèmes et
+   réseaux »). Elle devient ton UE de travail (modifiable ensuite).</li>
+<li>Elle te propose un <strong>nom personnalisé</strong> pour l'application (vide = garder
+   « Fiches-Révision »).</li>
 </ol>
-<h3>Étape 3 — Imprimer</h3>
-<p>Le .docx fait exactement <strong>2 pages</strong> (recto / verso). Dans Word :
-<code>Impression → 2 pages par feuille (A4 paysage) + recto verso</code> → tu découpes
-et obtiens ta fiche A5.</p>
+<p>Ensuite : nourris ton Encyclo. C'est tout.</p>
 <hr />
-<h2>3. Anatomie d'une fiche JSON</h2>
+<h2>3. Le cycle complet, étape par étape</h2>
+<h3>Étape 1 — Charger tes documents (onglet « Fiche »)</h3>
+<p>L'extraction est <strong>intégrée à l'onglet Fiche</strong> : pas d'onglet séparé.</p>
+<ol>
+<li>Clique <strong>Choisir des documents…</strong> — tu peux sélectionner <strong>plusieurs
+   documents à la fois</strong> (PDF, Word <code>.docx</code>/<code>.doc</code>, OneNote <code>.one</code>,
+   texte <code>.txt</code>/<code>.md</code>) : ils seront fusionnés en <strong>une seule fiche</strong>.</li>
+<li>Un PDF scanné sans texte ? L'OCR se déclenche <strong>automatiquement</strong>
+   (Tesseract français) — la barre de statut affiche « OCR page x/y… »
+   (~1 s par page).</li>
+<li>Coche ce que l'analyse doit repérer : notions, définitions, théories,
+   auteurs, courants.</li>
+<li>Clique <strong>Extraire et remplir la fiche</strong> : le formulaire se remplit seul
+   (l'en-tête — N° CM, UE, titre — est même détecté dans le document).
+   <strong>Voir / enregistrer le texte</strong> garde l'extraction brute si besoin.</li>
+</ol>
+<h3>Étape 2 — Compléter (bouton Wikipédia)</h3>
+<p><strong>Compléter depuis Wikipédia (cases vides ou vagues)</strong> : remplit les
+Définitions, l'Objet des théories et l'Apport des auteurs/courants restés
+vides ou trop vagues (connexion requise). Vérifie toujours le résultat.</p>
+<h3>Étape 3 — Ajuster la fiche</h3>
+<ol>
+<li>Vérifie <strong>titre</strong>, <strong>sous-titre</strong> et <strong>UE</strong> (elle classe automatiquement
+   les connaissances de la fiche dans la mémoire).</li>
+<li>Complète les <strong>repères</strong> (N° CM/Séance…).</li>
+<li>Dans la liste des sections, <strong>Ajouter</strong> (ou double-clic pour éditer) :
+   tu choisis la face (recto/verso), le type (liste, tableau, texte,
+   ▲ attention), le titre et le contenu — pour une liste, une ligne = un
+   point « Terme : détail » ; pour un tableau, les colonnes puis les lignes,
+   cellules séparées par <code>|</code>.</li>
+<li>Les boutons <strong>▲ / ▼</strong> réordonnent les sections (le numéro pilote la
+   couleur).</li>
+</ol>
+<h3>Étape 4 — Générer</h3>
+<p><strong>Générer la fiche .docx</strong> : le fichier est créé <strong>et sauvegardé
+automatiquement</strong> en <code>.docx</code> + <code>.json</code> (source réutilisable) dans le dossier
+des fiches. La mémoire est mise à jour dans la foulée (glossaire, densité,
+police). Si le .docx est ouvert dans Word au moment de la régénération, un
+nom « (2).docx » est utilisé pour ne rien perdre.</p>
+<p>Besoin d'un réglage fin ? L'onglet <strong>« JSON (avancé) »</strong> édite le même
+contenu en JSON brut (bouton <strong>Appliquer</strong> pour reporter dans le formulaire).</p>
+<h3>Étape 5 — Retrouver tes fiches (onglet « Fiches »)</h3>
+<p>La liste de toutes les fiches générées : <strong>Actualiser</strong>, <strong>Ouvrir dans
+Word</strong> (ou double-clic), <strong>Ouvrir le JSON dans l'éditeur</strong> pour modifier et
+régénérer, <strong>Ouvrir le dossier</strong>, <strong>Supprimer</strong>.</p>
+<h3>Étape 6 — Imprimer</h3>
+<p>Le .docx fait exactement <strong>2 pages A4 paysage</strong> : le recto en colonne de
+gauche, le verso en colonne de droite. Dans Word :
+<code>Impression → recto verso</code> → une feuille A4 paysage = la fiche complète.</p>
+<hr />
+<h2>4. Anatomie d'une fiche JSON</h2>
 <pre><code class="language-jsonc">{
   &quot;titre&quot;: &quot;CM N°2 — Psychopathologie&quot;,          // bandeau du haut (bleu nuit)
   &quot;sous_titre&quot;: &quot;Histoire de la psychiatrie…&quot;,
@@ -151,7 +208,7 @@ et obtiens ta fiche A5.</p>
 </tr>
 </tbody>
 </table>
-<h3>Code couleur (celui du modèle CM2 Psychopatho)</h3>
+<h3>Code couleur</h3>
 <table>
 <thead>
 <tr>
@@ -206,21 +263,21 @@ et obtiens ta fiche A5.</p>
 <p>Chaque section accepte aussi <code>"note": "…"</code> (légende italique grise sous un
 tableau) et <code>"largeurs": [0.3, 0.7]</code> (répartition des colonnes).</p>
 <hr />
-<h2>4. L'onglet « Éditeur UE » — le classeur de connaissances</h2>
+<h2>5. L'onglet « Éditeur UE » — le classeur de connaissances</h2>
 <p>C'est là que la mémoire s'organise et se nourrit :</p>
 <ul>
-<li><strong>Unités d'enseignement</strong> : crée tes UE (Neurosciences, Psychopathologie…).
-  Tout ce que le système apprend est classé dedans.</li>
+<li><strong>Unités d'enseignement</strong> : crée tes UE. Tout ce que le système apprend
+  est classé dedans.</li>
 <li><strong>Tableau des entrées</strong> : pour l'UE sélectionnée, toutes les définitions,
   concepts et auteurs, avec leur nombre d'occurrences et leur origine.</li>
 <li><strong>Reclasser / supprimer</strong> : sélectionne une ligne et déplace-la vers une
   autre UE, change son type, ou supprime-la (contrôle qualité).</li>
 <li><strong>Injecter une ressource</strong> : ajoute toi-même une définition, un concept ou
   un auteur. Le bouton <strong>Rechercher dans les sources ouvertes</strong> préremplit la
-  définition depuis Wikipedia — vérifie, corrige, puis <strong>Injecter</strong>.</li>
+  définition depuis Wikipédia — vérifie, corrige, puis <strong>Injecter</strong>.</li>
 </ul>
 <hr />
-<h2>5. La mémoire — ce que le système « apprend »</h2>
+<h2>6. La mémoire — ce que le système « apprend »</h2>
 <p>À chaque génération, <code>memoire.py</code> :</p>
 <ol>
 <li><strong>extrait</strong> les termes/définitions (tableaux Terme-Définition) et les
@@ -234,9 +291,14 @@ tableau) et <code>"largeurs": [0.3, 0.7]</code> (répartition des colonnes).</p>
 <li><strong>rafraîchit le panneau Rainmeter</strong> (stats + dernières définitions).</li>
 </ol>
 <p>Où vivent les données (tout est local, jamais versionné) :</p>
-<pre><code>%LOCALAPPDATA%\Fiches-Révision\memoire_psychodata.json   ← la base d'apprentissage
-%LOCALAPPDATA%\Fiches-Révision\parametres.json           ← dossiers, UE, préférences
+<pre><code>%LOCALAPPDATA%\Fiches-Revision\memoire_fiches.json   ← la base d'apprentissage
+%LOCALAPPDATA%\Fiches-Revision\parametres.json       ← dossiers, UE, préférences
 </code></pre>
+<blockquote>
+<p>Venais-tu d'une version antérieure ? Le dossier <code>%LOCALAPPDATA%\Psychodata</code>
+est <strong>migré automatiquement</strong> au premier lancement (l'ancien dossier est
+conservé en secours).</p>
+</blockquote>
 <p>En ligne de commande :</p>
 <pre><code class="language-bash">python memoire.py --stats              # ce que le système a appris
 python memoire.py --glossaire          # le glossaire cumulé
@@ -244,8 +306,8 @@ python memoire.py --glossaire synapse  # une entrée précise
 python parametres.py --dossier &quot;D:\Mes\Fiches&quot;
 </code></pre>
 <hr />
-<h2>6. L'onglet « Fiches-Révision » — les sources ouvertes</h2>
-<p>Le moteur (<code>psychodata.py</code> + <code>sources.json</code>) interroge des bases libres :</p>
+<h2>7. L'onglet « Recherche » — les sources ouvertes</h2>
+<p>Le moteur (<code>recherche.py</code> + <code>sources.json</code>) interroge des bases libres :</p>
 <table>
 <thead>
 <tr>
@@ -289,37 +351,48 @@ python parametres.py --dossier &quot;D:\Mes\Fiches&quot;
 </table>
 <p>Coche/décoche les sources selon le besoin, tape ta requête, Entrée.
 Les résultats se retrouvent aussi dans l'éditeur (bouton d'injection).</p>
+<p>En ligne de commande :</p>
+<pre><code class="language-bash">python recherche.py &quot;effet Stroop&quot;            # toutes les sources actives
+python recherche.py &quot;dopamine&quot; -s pubmed,hal  # sources précises
+python recherche.py --lister                  # sources disponibles
+</code></pre>
 <hr />
-<h2>7. Le panneau Rainmeter</h2>
-<p>Le panneau de bureau (<code>Documents\Rainmeter\Skins\Fiches-Révision</code>) reprend
+<h2>8. Le panneau Rainmeter</h2>
+<p>Le panneau de bureau (<code>Documents\Rainmeter\Skins\Fiches-Revision</code>) reprend
 l'esthétique de ton skin principal :</p>
 <ul>
 <li><strong>carte Mémoire</strong> : fiches, termes, confirmations, auteurs — bouton
   « Mettre à jour » (recharge les stats) et « <strong>Nouvelle fiche ›</strong> » (ouvre
   l'interface directement) ;</li>
-<li><strong>carte Recherche</strong> : clique le champ, tape, Entrée — 3 résultats Wikipedia
+<li><strong>carte Recherche</strong> : clique le champ, tape, Entrée — 3 résultats Wikipédia
   cliquables (ils s'ouvrent dans ton navigateur) ;</li>
 <li><strong>Glossaire appris</strong> : les 8 dernières définitions les plus confirmées ;</li>
 <li><strong>Outils rapides</strong> : interface complète, dossier des fiches, rechargement.</li>
 </ul>
-<p>Installation à partir du dépôt : copier <code>rainmeter/Fiches-Révision/</code> dans
-<code>Documents\Rainmeter\Skins\</code>.</p>
+<p>L'installeur standalone installe et active le skin. À partir du dépôt :
+copier <code>rainmeter/Fiches-Revision/</code> dans <code>Documents\Rainmeter\Skins\</code>.</p>
 <hr />
-<h2>8. Arborescence du projet</h2>
+<h2>9. Arborescence du projet</h2>
 <pre><code>fiches-revision/
-├── interface.py          ← l'application (GUI, 5 onglets)   [python interface.py]
-├── generateur_docx.py    ← JSON → .docx A5 (code couleur inclus)
-├── memoire.py            ← l'apprentissage persistant
-├── parametres.py         ← dossiers et préférences (local)
-├── psychodata.py         ← moteur de sources ouvertes
-├── sources.json          ← registre des sources (actif/inactif)
-├── extraire_texte.py     ← extraction PDF en CLI
-├── rainmeter/Fiches-Révision/ ← le skin (Stats.inc fourni vide)
-├── README.md             ← vue technique
-└── GUIDE.md              ← ce guide
+├── interface.py               ← l'application (GUI, 6 onglets)  [python interface.py]
+├── lire_documents.py          ← PDF (OCR), Word, OneNote, texte → texte brut
+├── analyser_cours.py          ← texte → sections de fiche (en-tête auto)
+├── generateur_docx.py         ← JSON → .docx A4 paysage (code couleur inclus)
+├── memoire.py                 ← l'apprentissage persistant
+├── parametres.py              ← dossiers et préférences (local)
+├── recherche.py               ← moteur de sources ouvertes
+├── sources.json               ← registre des sources (actif/inactif)
+├── glossaire_gui.py           ← fenêtre Glossaire autonome
+├── apprendre_wiki.py          ← apprend un article Wikipédia dans l'Encyclo
+├── icones.py                  ← personnalisation (nom de l'appli, icônes)
+├── extraire_texte.py          ← extraction PDF en CLI
+├── installateur/              ← installeur standalone + paquet ZIP
+├── rainmeter/Fiches-Revision/ ← le skin (Stats.inc fourni vide)
+├── README.md                  ← vue technique
+└── GUIDE.md                   ← ce guide
 </code></pre>
 <hr />
-<h2>9. Dépannage</h2>
+<h2>10. Dépannage</h2>
 <table>
 <thead>
 <tr>
@@ -329,16 +402,28 @@ l'esthétique de ton skin principal :</p>
 </thead>
 <tbody>
 <tr>
+<td>« Permission denied » en générant</td>
+<td>le .docx est ouvert dans Word : ferme-le, ou laisse faire — l'appli enregistre alors sous « (2).docx ».</td>
+</tr>
+<tr>
 <td>La recherche du panneau ne renvoie rien</td>
-<td>Wikipedia exige un User-Agent ; le skin doit contenir <code>UserAgent=</code> dans les mesures <code>MeasureWiki*</code> (corrigé en 1.0.1). Vérifier le log <code>AppData\Roaming\Rainmeter\Rainmeter.log</code>.</td>
+<td>Wikipédia exige un User-Agent ; le skin doit contenir <code>UserAgent=</code> dans les mesures <code>MeasureWiki*</code>. Vérifier le log <code>AppData\Roaming\Rainmeter\Rainmeter.log</code>.</td>
 </tr>
 <tr>
 <td>Le panneau affiche des valeurs périmées</td>
 <td>bouton « Mettre à jour », ou <code>python memoire.py --stats</code> puis rechargement.</td>
 </tr>
 <tr>
-<td>La fiche déborde sur 3 pages</td>
-<td>laisse la police en « auto » (suggestion mémoire), ou baisse d'un cran (<code>--police 6.0</code>).</td>
+<td>PDF scanné sans texte (l'extraction reste vide)</td>
+<td>L'OCR se déclenche <strong>automatiquement</strong> (Tesseract français) — la barre de statut affiche « OCR page x/y… ». Compte ~1 s par page.</td>
+</tr>
+<tr>
+<td>« Compléter depuis Wikipédia » ne remplit rien</td>
+<td>limite de débit de Wikipédia (429) : l'appli réessaie déjà 3 fois avec pauses ; attends ~30 s et relance. Les homonymies ambiguës sont laissées vides exprès.</td>
+</tr>
+<tr>
+<td>La fiche déborde / texte trop petit</td>
+<td>laisse la police en « auto » (suggestion mémoire), ou ajuste d'un cran (<code>--police 6.0</code>).</td>
 </tr>
 <tr>
 <td>Définitions divergentes signalées</td>
@@ -348,18 +433,23 @@ l'esthétique de ton skin principal :</p>
 <td>Rainmeter désactivé après édition d'un .ini</td>
 <td>toujours arrêter Rainmeter avant d'éditer ses fichiers : <code>taskkill /IM Rainmeter.exe /F</code> → édition → relance.</td>
 </tr>
+<tr>
+<td>Désinstallation propre</td>
+<td><code>powershell -ExecutionPolicy Bypass -File installateur\desinstalleur.ps1</code> (ajouter <code>-Purge</code> pour supprimer aussi la mémoire).</td>
+</tr>
 </tbody>
 </table>
 <hr />
-<h2>10. Confidentialité — la règle d'or</h2>
-<p>Le contenu des cours et des PDF est <strong>sous copyright</strong> : il ne quitte jamais
-ta machine.</p>
+<h2>11. Confidentialité — la règle d'or</h2>
+<p>Le contenu des cours et des documents est <strong>sous copyright</strong> : il ne quitte
+jamais ta machine (seules les requêtes de définitions partent vers
+Wikipédia et les sources ouvertes, sans jamais envoyer tes documents).</p>
 <ul>
 <li>Le dépôt git ne contient <strong>que du code</strong> — le <code>.gitignore</code> bloque par
-  défaut tout ce qui est dérivé des cours (<code>cours*.json</code>, <code>*_fiche.docx</code>,
-  <code>*.pdf</code>, aperçus…).</li>
+  défaut tout ce qui est dérivé des cours (<code>*.json</code> sauf sources, <code>*.docx</code>,
+  <code>*.pdf</code>, <code>distribution/</code>, le ZIP…).</li>
 <li>La base mémoire et les paramètres vivent dans
-  <code>%LOCALAPPDATA%\Fiches-Révision\</code>, <strong>hors du dépôt</strong>.</li>
+  <code>%LOCALAPPDATA%\Fiches-Revision\</code>, <strong>hors du dépôt</strong>.</li>
 <li>Le skin versionné contient un <code>Stats.inc</code> <strong>vide</strong> ; il se remplit
   localement à chaque fiche.</li>
 </ul>
