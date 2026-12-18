@@ -99,7 +99,9 @@ Set-Content -Path (Join-Path $env:LOCALAPPDATA "Fiches-Revision\chemin_app.txt")
 
 # ------------------------------------------------------------- 4. Le skin
 $docs = [Environment]::GetFolderPath("MyDocuments")
-$skinCible = Join-Path $docs "Rainmeter\Skins\Fiches-Revision"
+# en mode test, le skin va dans le dossier test (jamais dans le vrai Rainmeter)
+$skinCible = if ($DossierTest) { Join-Path $DossierTest "rainmeter\Skins\Fiches-Revision" }
+             else { Join-Path $docs "Rainmeter\Skins\Fiches-Revision" }
 $skinSrc = Join-Path $racine "rainmeter\Fiches-Revision"
 if (Test-Path $skinSrc) {
     Log "Installation du skin Rainmeter dans $skinCible"
@@ -119,9 +121,13 @@ function RainmeterInstalle {
            (Test-Path "$env:ProgramFiles\Rainmeter\Rainmeter.exe")
 }
 $avecRm = $AvecRainmeter
-if (-not $DossierTest -and -not $AvecRainmeter -and -not (RainmeterInstalle)) {
-    $rep = Read-Host "Rainmeter n'est pas installe. L'installer maintenant ? [o/N]"
-    $avecRm = ($rep -match "^[oOyY]")
+if (-not $DossierTest -and -not $AvecRainmeter) {
+    if (RainmeterInstalle) {
+        Log "Rainmeter deja installe : le skin sera charge directement."
+    } else {
+        $rep = Read-Host "Rainmeter n'est pas installe (panneau de bureau). L'installer maintenant ? [o/N]"
+        $avecRm = ($rep -match "^[oOyY]")
+    }
 }
 if ($avecRm -and -not (RainmeterInstalle)) {
     Log "Telechargement de Rainmeter (site officiel)..."
