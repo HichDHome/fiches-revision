@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-Psychodata : moteur de recherche dans des bases ouvertes de psychologie /
-neurosciences, au service des fiches de révision.
+recherche.py : moteur de recherche dans des bases ouvertes, au service
+des fiches de révision (toutes disciplines).
 
 Sources actuelles (voir sources.json — ajoute les tiennes librement) :
     wikipedia_fr/en : encyclopédie libre (définitions, repères)
@@ -11,10 +11,10 @@ Sources actuelles (voir sources.json — ajoute les tiennes librement) :
     hal             : archive ouverte française (thèses, articles)
 
 Usage :
-    python psychodata.py "dopamine"                  # toutes les sources actives
-    python psychodata.py "effet Stroop" -s wikipedia_fr,pubmed
-    python psychodata.py "Trouble déficitaire de l'attention" --json resultat.json
-    python psychodata.py --lister                    # sources disponibles
+    python recherche.py "dopamine"                  # toutes les sources actives
+    python recherche.py "effet Stroop" -s wikipedia_fr,pubmed
+    python recherche.py "Trouble déficitaire de l'attention" --json resultat.json
+    python recherche.py --lister                    # sources disponibles
 """
 
 import argparse
@@ -24,7 +24,7 @@ import urllib.parse
 import urllib.request
 
 FICHIER_SOURCES = "sources.json"
-UA = "Psychodata/0.1 (fiches de revision - usage personnel)"
+UA = "Fiches-Revision/0.1 (fiches de revision - usage personnel)"
 
 
 # ----------------------------------------------------------------------------
@@ -180,7 +180,7 @@ def resume(requete, noms=None, longueur=600):
 
 
 def afficher(requete, res):
-    print(f"\n=== PSYCHODATA : « {requete} » ===\n")
+    print(f"\n=== FICHES-RÉVISION : « {requete} » ===\n")
     for source, items in res.items():
         desc = charger_sources()["sources"][source].get("description", "")
         print(f"--- {source} — {desc}")
@@ -195,7 +195,7 @@ def afficher(requete, res):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Psychodata - moteur de sources ouvertes")
+    ap = argparse.ArgumentParser(description="Fiches-Revision - moteur de sources ouvertes")
     ap.add_argument("requete", nargs="?", help="Terme ou concept à rechercher")
     ap.add_argument("-s", "--sources", default=None,
                     help="Sources à interroger, séparées par des virgules")

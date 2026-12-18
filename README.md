@@ -1,96 +1,89 @@
-# Psychodata — fiches de révision A5 recto/verso (.docx, modifiable dans Word)
+# Fiches-Révision — fiches de révision A4 paysage (.docx, modifiables dans Word)
+
+> 📖 **Pour démarrer et comprendre l'application, lis le [GUIDE.md](GUIDE.md)** — installation, cycle complet, mémoire, panneau Rainmeter, dépannage.
+>
+> Application **générique et standalone** : chaque utilisateur choisit sa
+> discipline au premier lancement (psychologie, administration systèmes et
+> réseaux, droit…) et l'entraîne avec ses propres documents.
 
 ## Interface graphique
 
-Lanceur : double-clic sur **Psychodata.bat** (ou `python interface.py`).
+Lanceur : raccourci « Fiches-Révision » (installé par l'installeur), ou
+`python interface.py`.
 
-4 onglets :
-1. **Fiche** — charger/éditer le JSON (bouton « Nouveau (modèle) »), générer
-   le .docx (la police est suggérée par la mémoire), ouvrir avec Word
-2. **Cours (PDF)** — extraire le texte d'un PDF de cours
-3. **Psychodata** — recherche dans les sources ouvertes (cases à cocher)
-4. **Mémoire** — glossaire appris, statistiques, historique
+6 onglets :
+
+1. **Fiche** — le tout-en-un : choisir ses documents de cours (PDF, Word
+   `.docx`/`.doc`, OneNote `.one`, texte — **plusieurs à la fois** pour une
+   seule fiche), extraction automatique (OCR si PDF scanné), formulaire de
+   fiche, bouton **Compléter depuis Wikipédia** (cases vides ou vagues),
+   génération du .docx avec **sauvegarde automatique** (.docx + .json)
+2. **JSON (avancé)** — la même fiche en JSON brut, pour un réglage fin
+3. **Fiches** — les fiches déjà générées : ouvrir dans Word, rouvrir le JSON
+   dans l'éditeur, dossier, suppression
+4. **Recherche** — interrogation des sources ouvertes (cases à cocher)
+5. **Mémoire** — glossaire appris, statistiques, historique
+6. **Éditeur UE** — classeur de connaissances par UE, injection manuelle
+
+Au premier lancement : choix de la **discipline** (devient l'UE de travail)
+et personnalisation optionnelle du **nom de l'application**.
 
 ---
 
-
 ## Ce que ça produit
 
-Un fichier **.docx de 2 pages A5** :
-- **page 1 = recto** de la fiche, **page 2 = verso**
-- mise en page fidèle au modèle : bandeaux de section bleu foncé numérotés,
-  tableaux à lignes alternées, encadré méta, bandeau rouge « Attention
-  particulière »
+Un fichier **.docx de 2 pages A4 paysage** :
+- **colonne de gauche = recto**, **colonne de droite = verso**
+- mise en page fidèle au modèle : bandeaux de section colorés numérotés,
+  tableaux à lignes alternées, encadré méta, bandeau rouge « Attention »
 - **entièrement modifiable dans Word** (texte, tableaux, styles)
 
-Impression : dans Word → Imprimer → **« 2 pages par feuille »** (la feuille
-passe automatiquement en A4 paysage) + **recto verso** → chaque feuille A4
-donne une fiche A5 recto/verso. Vous pouvez aussi imprimer directement sur
-papier A5.
+Impression : dans Word → Imprimer → **recto verso** sur A4 paysage — la
+feuille complète EST la fiche.
 
-## Utilisation
+## Utilisation en ligne de commande
 
 ```bash
-python generateur_docx.py exemple_CM2_psychopatho.json -o ma_fiche.docx
-python generateur_docx.py ma_fiche.json --police 6.8   # si ça déborde
+python interface.py                                  # l'application
+python generateur_docx.py ma_fiche.json -o fiche.docx
+python generateur_docx.py ma_fiche.json --police 6.8 # si ça déborde
+python extraire_texte.py mon_cours.pdf               # PDF → texte brut
+python recherche.py "effet Stroop"                   # sources ouvertes
+python memoire.py --stats                            # ce que l'appli a appris
 ```
 
 ## Format du JSON
 
-Voir `exemple_CM2_psychopatho.json` (exemple complet rempli avec le cours
-CM2 Psychopatho). Structure :
-
 ```jsonc
 {
-  "titre": "CM N°2 — Psychopathologie",
-  "sous_titre": "...",
-  "meta": { "Matière": "...", "N° CM / Séance": "...", "Thème abordé": "..." },
+  "titre": "CM N°2 — …",
+  "sous_titre": "…",
+  "ue": "…",                      // classement automatique dans la mémoire
+  "meta": { "Matière": "…", "N° CM / Séance": "…", "Thème abordé": "…" },
   "recto": [ /* sections 1 à 4 */ ],
   "verso": [ /* sections 5 à 8 + bloc attention */ ]
 }
 ```
 
-Types de sections :
+| type        | champs                                                  |
+|-------------|---------------------------------------------------------|
+| `liste`     | `items` (textes ou `{terme, detail}`)                   |
+| `table`     | `colonnes`, `lignes`, `largeurs` optionnel (fractions)  |
+| `texte`     | `paragraphes`                                           |
+| `attention` | `texte` (bandeau rouge, fin de verso)                   |
 
-| type       | champs                                   |
-|------------|------------------------------------------|
-| `liste`    | `items` (textes ou `{terme, detail}`)    |
-| `table`    | `colonnes`, `lignes`, `largeurs` optionnel (fractions) |
-| `attention`| `texte` (bandeau rouge, fin de verso)    |
-
-## Workflow avec un PDF de cours
-
-1. `python extraire_texte.py mon_cours.pdf` → texte brut
-2. Remplir le JSON à partir du texte (à la main, ou demander à l'IA de le
-   remplir en respectant le schéma ci-dessus)
-3. `python generateur_docx.py ma_fiche.json`
-4. Ajuster dans Word si besoin (c'est du .docx, tout est éditable)
-
-## Ajustements utiles
-
-- `--police X` : taille de base du texte (défaut 6.5 ; réduire si ça déborde
-  sur une 3e page, augmenter jusqu'à ~7.5 si la fiche est courte)
-- couleurs, marges : en tête de `generateur_docx.py` (variables `BAND`,
-  `ACCENT`, `MARGIN`...)
-
-## Fichiers
-
-- `generateur_docx.py` — le générateur (JSON → .docx)
-- `extraire_texte.py` — PDF de cours → texte brut
-- `exemple_CM2_psychopatho.json` — exemple complet (CM2 Psychopatho)
-- `CM2_Psychopatho_fiche.docx` — la fiche générée
-- `apercu_page1.png` / `apercu_page2.png` — aperçus du rendu
+Détails du schéma et code couleur : voir [GUIDE.md](GUIDE.md).
 
 ---
 
-## Psychodata : sources ouvertes & apprentissage
+## Le moteur : sources ouvertes & apprentissage
 
-### psychodata.py — moteur de sources ouvertes
+### recherche.py — moteur de sources ouvertes
 
 ```bash
-python psychodata.py "dopamine"                     # toutes les sources actives
-python psychodata.py "effet Stroop" -s wikipedia_fr,pubmed
-python psychodata.py --lister                       # voir le registre
+python recherche.py "dopamine"                     # toutes les sources actives
+python recherche.py "effet Stroop" -s wikipedia_fr,pubmed
+python recherche.py --lister                       # voir le registre
 ```
 
 Sources du registre (`sources.json`, extensible — ajoute les tiennes) :
@@ -98,27 +91,31 @@ Sources du registre (`sources.json`, extensible — ajoute les tiennes) :
 | Source | Type | Contenu |
 |---|---|---|
 | `wikipedia_fr` | encyclopédie | Définitions et repères (la « base maison ») |
-| `wikipedia_en` | encyclopédie | Souvent plus complet en neurosciences (inactif par défaut) |
+| `wikipedia_en` | encyclopédie | Souvent plus complet en sciences (inactif par défaut) |
 | `wikidata` | connaissances | Entités structurées, liens entre concepts |
 | `openalex` | publications | 250M+ travaux scientifiques indexés, citations |
-| `pubmed` | publications | 35M+ références biomédicales, neurosciences & psychiatrie |
+| `pubmed` | publications | 35M+ références biomédicales |
 | `hal` | publications | Archive ouverte française, thèses et articles francophones |
 
-Autres bases ouvertes envisageables (connecteurs à ajouter dans `psychodata.py`) :
-OpenEdition/Revues.org, Persée, Theses.fr, OSF, Zenodo, OpenCitations, PhilPapers,
-OpenStax (manuels libres). Tout ce qui a une API ouverte peut être branché.
+Autres bases ouvertes envisageables (connecteurs à ajouter dans
+`recherche.py`) : OpenEdition/Revues.org, Persée, Theses.fr, OSF, Zenodo,
+OpenCitations, PhilPapers, OpenStax (manuels libres). Tout ce qui a une API
+ouverte peut être branché.
 
 ### memoire.py — l'apprentissage entre les fiches
 
-Chaque génération enrichit la base locale `%LOCALAPPDATA%\Psychodata\memoire_psychodata.json` — hors du dépôt git, jamais versionnée (contenu dérivé des cours, sous copyright) :
+Chaque génération enrichit la base locale
+`%LOCALAPPDATA%\Fiches-Revision\memoire_fiches.json` — hors du dépôt git,
+jamais versionnée (contenu dérivé des cours, sous copyright) :
 
-- **glossaire cumulé** : les définitions de chaque fiche sont mémorisées et
-  dédupliquées ; une définition retrouvée identique est « confirmée » (fiabilité ↑) ;
-  une définition divergente est signalée (contrôle de cohérence)
-- **auteurs connus** : cumulés d'une fiche à l'autre
-- **suggestion de police** : la densité (caractères) et la police qui a « tenu »
-  sur 2 pages sont mémorisées ; la prochaine fiche de densité similaire part
-  directement de la bonne taille — plus d'itérations à tâtons
+- **glossaire cumulé** (« Encyclo ») : les définitions de chaque fiche sont
+  mémorisées et dédupliquées ; une définition retrouvée identique est
+  « confirmée » (fiabilité ↑) ; une définition divergente est signalée
+  (contrôle de cohérence)
+- **auteurs connus** : cumulés d'une fiche à l'autre (si la discipline s'y prête)
+- **suggestion de police** : la densité (caractères) et la police qui a
+  « tenu » sur 2 pages sont mémorisées ; la prochaine fiche de densité
+  similaire part directement de la bonne taille
 - **journal** : historique des générations
 
 ```bash
@@ -127,66 +124,58 @@ python memoire.py --glossaire        # le glossaire cumulé
 python memoire.py --glossaire "synapse"
 ```
 
-Le générateur enregistre et suggère automatiquement (aucune manipulation) :
-
-```bash
-python generateur_docx.py ma_fiche.json
-# Mémoire : police suggérée 6.0 (fiches similaires)
-# Mémoire : +9 termes, 9 confirmés
-```
-
 ### parametres.py — préférences et dossiers (local, jamais versionné)
 
-`%LOCALAPPDATA%\Psychodata\parametres.json` : dossier des fiches (JSON + .docx),
-dossier des cours extraits, liste des UE, police par défaut. Modifiable dans
-l'interface (onglet **Éditeur UE → Options**) ou en CLI :
+`%LOCALAPPDATA%\Fiches-Revision\parametres.json` : discipline choisie,
+dossier des fiches (JSON + .docx), dossier des cours extraits, liste des UE,
+police par défaut, nom personnalisé de l'appli. Modifiable dans l'interface
+(onglet **Éditeur UE → Options**) ou en CLI :
 
 ```bash
 python parametres.py --dossier "D:\Mes\Fiches"
 ```
 
-### Éditeur UE — classer et injecter
+### lire_documents.py — PDF, Word, OneNote
 
-L'onglet **Éditeur UE** de l'interface permet de :
+Un seul point d'entrée pour les documents de cours :
 
-- **créer/supprimer des UE** (Unités d'enseignement) ;
-- **classer par UE** toutes les entrées de la mémoire : définitions, concepts
-  et auteurs importants, avec re-classement et suppression à la souris ;
-- **injecter des ressources** manuellement (définition, concept ou auteur
-  avec sa contribution) dans une UE donnée ;
-- préremplir le formulaire depuis les sources ouvertes (`psychodata.resume`,
-  ex. résumé Wikipedia) — vérifier puis « Injecter » ;
-- **configurer les dossiers** des fiches et des cours extraits.
+- **PDF** (texte natif ou OCR automatique via Tesseract si scanné) ;
+- **Word** `.docx` (lecture directe) et `.doc` (via Word COM si installé) ;
+- **OneNote** `.one` (via OneNote COM) ;
+- **texte** `.txt` / `.md`.
 
-Les fiches JSON portent un champ `"ue"` : la génération enregistre
-automatiquement les connaissances de la fiche dans la bonne UE.
+`extraire_plusieurs(...)` fusionne plusieurs documents en un seul texte
+source — une fiche unique à partir de plusieurs supports.
 
-### Bouton « Nouvelle fiche » dans le panneau Rainmeter
+---
 
-La carte Mémoire du skin Psychodata a un second bouton **Nouvelle fiche ›**
-(teal) qui ouvre directement l'interface de génération.
+## Installation standalone
 
-## Panneau de bureau Rainmeter « Psychodata »
+Voir [LISEZMOI.md](LISEZMOI.md) : paquet ZIP + `Installer-Fiches-Revision.bat`
+(Python, dépendances, skin Rainmeter, raccourcis — Rainmeter optionnel).
 
-Psychodata dispose de son propre skin Rainmeter, à l'esthétique du skin principal
-(ZiskbitPanel) : panneau clair arrondi, cartes blanches, pastilles teintées,
-boutons colorés, police Segoe UI.
+## Panneau de bureau Rainmeter « Fiches-Révision »
 
-**Installation** : copier `rainmeter/Psychodata/` dans `Documents\Rainmeter\Skins\`
+Skin à l'esthétique du skin principal : panneau clair arrondi, cartes
+blanches, pastilles teintées, boutons colorés, police Segoe UI.
 
-- `Psychodata.ini` — le panneau (carte Mémoire, recherche Wikipedia intégrée
-  avec résultats cliquables, glossaire appris, outils rapides)
+**Installation** : copier `rainmeter/Fiches-Revision/` dans
+`Documents\Rainmeter\Skins\` (fait par l'installeur standalone).
+
+- `Fiches-Revision.ini` — le panneau (carte Mémoire, recherche Wikipédia
+  intégrée avec résultats cliquables, glossaire appris, outils rapides)
 - `@Resources\Variables.inc` — couleurs, taille, requête de recherche par défaut
 - `@Resources\Stats.inc` — fourni vide (gabarit UTF-16) ; il est rempli
   localement par `memoire.py` à chaque fiche générée et ne contient jamais
   de données de cours versionnées
 - `@Resources\maj_skin.ps1` — recharge les stats puis rafraîchit le skin
 
-**Fonctionnement** : à chaque fiche générée, `generateur_docx.py` → `memoire.py`
-met à jour `Stats.inc` et rafraîchit le skin : le panneau affiche en temps réel
-le nombre de fiches, de termes, d'auteurs et les dernières définitions apprises.
-La recherche Wikipedia se tape directement dans le panneau (Entrée pour valider,
-3 résultats cliquables qui s'ouvrent dans le navigateur).
+**Fonctionnement** : à chaque fiche générée, `generateur_docx.py` →
+`memoire.py` met à jour `Stats.inc` et rafraîchit le skin : le panneau
+affiche en temps réel le nombre de fiches, de termes, d'auteurs et les
+dernières définitions apprises. La recherche Wikipédia se tape directement
+dans le panneau (Entrée pour valider, 3 résultats cliquables qui s'ouvrent
+dans le navigateur).
 
-Lancement : Rainmeter → Manage → Psychodata → Load, ou
-`python interface.py` (onglet Psychodata) pour l'écosystème complet.
+Lancement : Rainmeter → Manage → Fiches-Revision → Load, ou
+`python interface.py` pour l'écosystème complet.

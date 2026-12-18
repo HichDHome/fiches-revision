@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-Mémoire de Psychodata : apprentissage persistant entre les fiches.
+Mémoire de Fiches-Revision : apprentissage persistant entre les fiches.
 
-Chaque fiche générée enrichit `memoire_psychodata.json` :
+Chaque fiche générée enrichit `memoire_fiches.json` :
     - glossaire   : termes définis, cumulés et dédupliqués d'une fiche à l'autre
                     (une même définition retrouvée = fiabilité accrue)
     - auteurs     : auteurs cités dans les fiches
@@ -25,19 +25,45 @@ import sys
 from datetime import date
 
 # La base de données vit en dehors du dépôt git et de tout projet lié
-# (Ziskbit, skins...) : %LOCALAPPDATA%\Psychodata — jamais versionnée,
+# (skins...) : %LOCALAPPDATA%\Fiches-Revision — jamais versionnée,
 # jamais publique (contenu dérivé des cours, sous copyright).
 DOSSIER_DONNEES = os.path.join(
-    os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Psychodata")
-FICHIER_MEMOIRE = os.path.join(DOSSIER_DONNEES, "memoire_psychodata.json")
+    os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Fiches-Revision")
+FICHIER_MEMOIRE = os.path.join(DOSSIER_DONNEES, "memoire_fiches.json")
 # anciens emplacements, pour migration automatique
 _CHEMINS_LEGACY = (
     os.path.join(os.path.dirname(os.path.abspath(__file__)),
                  "memoire_psychodata.json"),
     "memoire_psychodata.json",
+    os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")),
+                 "Fiches-Revision", "memoire_psychodata.json"),
 )
+# ancien dossier de données (avant renommage Fiches-Révision)
+_ANCIEN_DOSSIER = os.path.join(
+    os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Fiches-Revision")
 DOSSIER_RAINMETER = os.path.expanduser(
-    "~").replace("\\", "/") + "/Documents/Rainmeter/Skins/Psychodata/@Resources"
+    "~").replace("\\", "/") + "/Documents/Rainmeter/Skins/Fiches-Revision/@Resources"
+
+
+def _migrer_dossier():
+    """Recopie l'ancien dossier %LOCALAPPDATA%\\Psychodata si nécessaire."""
+    if not os.path.isdir(_ANCIEN_DOSSIER):
+        return
+    try:
+        if not os.path.isdir(DOSSIER_DONNEES):
+            import shutil
+            shutil.copytree(_ANCIEN_DOSSIER, DOSSIER_DONNEES)
+            return
+        # l'ancien fichier mémoire est plus récent (mise à jour pendant
+        # que l'ancienne version tournait) : on le récupère
+        ancien = os.path.join(_ANCIEN_DOSSIER, "memoire_psychodata.json")
+        if os.path.exists(ancien):
+            if not os.path.exists(FICHIER_MEMOIRE) or \
+                    os.path.getmtime(ancien) > os.path.getmtime(FICHIER_MEMOIRE):
+                import shutil
+                shutil.copy2(ancien, FICHIER_MEMOIRE)
+    except OSError:
+        pass
 
 
 def _migrer_vers_local():
@@ -55,6 +81,7 @@ def _migrer_vers_local():
 
 
 def charger():
+    _migrer_dossier()
     _migrer_vers_local()
     if os.path.exists(FICHIER_MEMOIRE):
         with open(FICHIER_MEMOIRE, encoding="utf-8") as f:
@@ -92,7 +119,7 @@ def sauvegarder(m):
 
 
 def exporter_rainmeter(dossier=None):
-    """Exporte les stats du glossaire pour le skin Rainmeter Psychodata."""
+    """Exporte les stats du glossaire pour le skin Rainmeter Fiches-Revision."""
     m = charger()
     cible = dossier or DOSSIER_RAINMETER
     try:
@@ -101,8 +128,18 @@ def exporter_rainmeter(dossier=None):
         return
     conf = sum(1 for t in m["glossaire"].values()
                if t.get("occurrences", 1) > 1)
+    if m['journal']:
+        nom = m['journal'][-1]['fichier']
+        for suffixe in ('_fiche.docx', '_fiche', '.docx'):
+            if nom.endswith(suffixe):
+                nom = nom[: -len(suffixe)]
+                break
+        derniere = nom.replace('_', ' ')[:32]
+    else:
+        derniere = 'aucune'
     lignes = [
         f"Fiches={len(m['journal'])}",
+        f"Derniere={derniere}",
         f"Termes={len(m['glossaire'])}",
         f"Confirmes={conf}",
         f"Auteurs={len(m['auteurs'])}",
@@ -124,7 +161,7 @@ def rafraichir_rainmeter():
     exe = os.path.expandvars(r"%ProgramW6432%\Rainmeter\Rainmeter.exe")
     if os.path.exists(exe):
         try:
-            subprocess.run([exe, "!Refresh", "Psychodata"], timeout=10,
+            subprocess.run([exe, "!Refresh", "Fiches-Revision"], timeout=10,
                            creationflags=subprocess.CREATE_NO_WINDOW)
         except Exception:
             pass
@@ -187,7 +224,8 @@ def enregistrer_fiche(data, nom_fichier, police=None, pages=2):
             if definition.strip() != entree["definition"].strip():
                 entree["variantes"] = list(set(
                     entree.get("variantes", []) + [definition.strip()]))[:3]
-                appris["conflits"].append(terme)
+                appris["conflits"].append(
+                    (terme, entree["definition"]))
             else:
                 appris["termes_confirmes"] += 1
         else:
@@ -388,7 +426,7 @@ def supprimer_entree(cle, type_entree="definition"):
 # CLI
 # ----------------------------------------------------------------------------
 def main():
-    ap = argparse.ArgumentParser(description="Mémoire de Psychodata")
+    ap = argparse.ArgumentParser(description="Mémoire de Fiches-Revision")
     ap.add_argument("--enregistrer", metavar="FICHE.json")
     ap.add_argument("--police", type=float, default=None)
     ap.add_argument("--pages", type=int, default=2)
