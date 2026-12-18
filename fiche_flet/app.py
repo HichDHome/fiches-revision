@@ -66,6 +66,7 @@ def _dossier_fiches():
 def main(page: ft.Page):
     theme.appliquer_theme(page)
     page.title = "Fiches-Révision — aperçu live"
+    page.padding = 0
     try:
         page.window.width = 1280
         page.window.height = 820
@@ -125,7 +126,7 @@ def main(page: ft.Page):
         statut(f"Fiche chargée : {os.path.basename(chemin)}")
 
     picker.on_result = charger_resultat
-    page.overlay.append(picker)
+    page.services.append(picker)
 
     def ouvrir_fiche(_=None):
         picker.pick_files(
@@ -148,7 +149,7 @@ def main(page: ft.Page):
         statut(f"Fiche enregistrée : {os.path.basename(chemin)}")
 
     picker_save.on_result = sauver_resultat
-    page.overlay.append(picker_save)
+    page.services.append(picker_save)
 
     def enregistrer_json(_=None):
         rafraichir()
@@ -182,7 +183,7 @@ def main(page: ft.Page):
                           on_click=enregistrer_json),
         ft.FilledTonalButton("Générer le .docx", icon=ft.Icons.PRINT,
                              on_click=generer),
-    ], spacing=8)
+    ], spacing=8, wrap=True, run_spacing=8)
 
     carte_form = ft.Container(
         content=ft.Column([
@@ -214,15 +215,19 @@ def main(page: ft.Page):
                                on_click=basculer_theme)])
 
     page.add(
-        ft.Row([
-            carte_form,
-            ft.VerticalDivider(width=1),
-            ft.Container(content=ft.Column([
-                ft.Text("Aperçu (rendu Word, en temps réel)", size=12,
-                        color=theme.GRIS_TEXTE),
-                panneau_apercu,
-            ], spacing=6, expand=True), expand=True),
-        ], spacing=14, expand=True,
-           vertical_alignment=ft.CrossAxisAlignment.START),
+        ft.Container(
+            content=ft.Row([
+                carte_form,
+                ft.VerticalDivider(width=1),
+                ft.Container(content=ft.Column([
+                    ft.Text("Aperçu (rendu Word, en temps réel)", size=12,
+                            color=theme.GRIS_TEXTE),
+                    panneau_apercu,
+                ], spacing=6, expand=True),
+                    expand=True, min_width=480),
+            ], spacing=14, expand=True,
+               vertical_alignment=ft.CrossAxisAlignment.START),
+            padding=14, expand=True,
+        ),
     )
     rafraichir()
