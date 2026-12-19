@@ -398,10 +398,61 @@ def main(page: ft.Page):
         page.bgcolor = None
         page.update()
 
+    # ------------------------------------------------------- vue Encyclo
+    from . import encyclo as module_encyclo
+    vue_encyclo, raf_encyclo = module_encyclo.construire(
+        page, get_ue=lambda: f_ue.value, notifier=statut)
+    # l'aperçu est présenté comme une feuille de papier posée sur le bureau
+    feuille = ft.Container(
+        content=panneau_apercu,
+        bgcolor=theme.CARTE, border_radius=14, padding=20,
+        shadow=theme.OMBRE_PAPIER, expand=True)
+
+    conteneur_fiche = ft.Container(
+        content=ft.Row([
+            carte_form,
+            ft.VerticalDivider(width=1),
+            ft.Container(content=ft.Column([
+                ft.Text("Aperçu (rendu Word, en temps réel)", size=12,
+                        color=theme.GRIS_TEXTE),
+                feuille,
+            ], spacing=8, expand=True),
+                expand=True, min_width=480),
+        ], spacing=14, expand=True,
+           vertical_alignment=ft.CrossAxisAlignment.START),
+        padding=16, expand=True)
+    conteneur_encyclo = ft.Container(
+        content=vue_encyclo, padding=16, expand=True, visible=False)
+
+    # sélecteur de vues dans l'en-tête
+    vue_courante = {"nom": "fiche"}
+
+    def style_bouton_vue(active):
+        return ft.ButtonStyle(
+            shape=ft.RoundedRectangleBorder(radius=10),
+            bgcolor=ft.Colors.WHITE if active else None,
+            color=theme.hexc(theme.BLEU_NUIT) if active else ft.Colors.WHITE,
+            padding=ft.Padding(16, 6, 16, 6))
+
+    def basculer_vue(nom):
+        vue_courante["nom"] = nom
+        conteneur_fiche.visible = nom == "fiche"
+        conteneur_encyclo.visible = nom == "encyclo"
+        btn_fiche.style = style_bouton_vue(nom == "fiche")
+        btn_encyclo.style = style_bouton_vue(nom == "encyclo")
+        if nom == "encyclo":
+            raf_encyclo()
+        page.update()
+
+    btn_fiche = ft.Button("Fiche", style=style_bouton_vue(True),
+                          on_click=lambda e: basculer_vue("fiche"))
+    btn_encyclo = ft.Button("Encyclo", style=style_bouton_vue(False),
+                            on_click=lambda e: basculer_vue("encyclo"))
+
     # en-tête en dégradé (même famille que le bandeau de la fiche)
     entete = ft.Container(
         gradient=theme.dégradé_entete(),
-        padding=ft.Padding(22, 14, 22, 14),
+        padding=ft.Padding(22, 12, 22, 12),
         content=ft.Row([
             ft.Column([
                 ft.Text("Fiches-Révision", size=19,
@@ -409,32 +460,13 @@ def main(page: ft.Page):
                 ft.Text("fiches de révision · aperçu live", size=11,
                         color="#FFD9E2EC"),
             ], spacing=1, expand=True),
+            btn_fiche, btn_encyclo,
             ft.IconButton(icon=ft.Icons.DARK_MODE, icon_color=ft.Colors.WHITE,
                           tooltip="Thème sombre / clair",
                           on_click=basculer_theme),
         ]))
 
-    # l'aperçu est présenté comme une feuille de papier posée sur le bureau
-    feuille = ft.Container(
-        content=panneau_apercu,
-        bgcolor=theme.CARTE, border_radius=14, padding=20,
-        shadow=theme.OMBRE_PAPIER, expand=True)
-
     page.add(entete)
-    page.add(
-        ft.Container(
-            content=ft.Row([
-                carte_form,
-                ft.VerticalDivider(width=1),
-                ft.Container(content=ft.Column([
-                    ft.Text("Aperçu (rendu Word, en temps réel)", size=12,
-                            color=theme.GRIS_TEXTE),
-                    feuille,
-                ], spacing=8, expand=True),
-                    expand=True, min_width=480),
-            ], spacing=14, expand=True,
-               vertical_alignment=ft.CrossAxisAlignment.START),
-            padding=16, expand=True,
-        ),
-    )
+    page.add(ft.Column([conteneur_fiche, conteneur_encyclo],
+                       expand=True, spacing=0))
     rafraichir()
