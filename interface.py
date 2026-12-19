@@ -1476,105 +1476,14 @@ class FichesRevisionApp(tk.Tk):
 
     @staticmethod
     def _case_a_completer(cellule):
-        """Case vide, trop courte ou visiblement tronquée."""
-        c = (cellule or "").strip()
-        if len(c) < 30:
-            return True
-        # phrase coupée : se termine par une préposition/conjonction
-        return bool(re.search(r"\S+\s+(?:à|aux|a|de|du|des|la|le|les|"
-                              r"l'|d'|en|sur|pour|par|et|chez|dans|ou)$",
-                              c, re.IGNORECASE))
+        """Case vide, trop courte ou visiblement tronquée (module partagé)."""
+        import completion_wikipedia
+        return completion_wikipedia.case_a_completer(cellule)
 
     def _completer_travail(self, progression=None):
-        import time
-        import urllib.error
-        import apprendre_wiki
-
-        def phrase(extrait, limite=220):
-            """1-2 premières phrases, propre et tronquée net."""
-            t = " ".join((extrait or "").split())
-            if t.startswith("Pour les articles homonymes"):
-                t = ""
-            if not t:
-                return ""
-            parties = re.split(r"(?<=\.)\s+", t)
-            out = ""
-            for p in parties:
-                if len(out) + len(p) + 1 > limite and out:
-                    break
-                out = (out + " " + p).strip()
-            if len(out) < limite and len(out) < len(t):
-                pass
-            return out
-
-        cibles = []          # (section, index_ligne, index_colonne, terme)
-        for face in ("recto", "verso"):
-            for s in self.data.get(face, []):
-                if s.get("type") != "table":
-                    continue
-                if s.get("titre") == "Schéma — étapes":
-                    continue          # placeholder du modèle, pas un cours
-                for i, ligne in enumerate(s.get("lignes", [])):
-                    if not ligne:
-                        continue
-                    terme = (ligne[0] or "").strip()
-                    if not terme:
-                        continue
-                    for j in range(1, len(ligne)):
-                        if self._case_a_completer(ligne[j]):
-                            cibles.append((s, i, j, terme))
-        total, completes, introuvables = len(cibles), 0, []
-
-        def interroger(recherche):
-            """resume_wikipedia avec 3 essais (Wikipédia renvoie 429 si
-            les appels sont rapprochés)."""
-            import urllib.error
-            pause = 4.0
-            for essai in range(3):
-                try:
-                    return apprendre_wiki.resume_wikipedia(recherche)
-                except urllib.error.HTTPError as e:
-                    if e.code != 429 or essai == 2:
-                        raise
-                    time.sleep(pause)
-                    pause *= 2
-            raise RuntimeError("inaccessible")
-
-        ue = self.data.get("ue", "Général")
-        for k, (s, i, j, terme) in enumerate(cibles, 1):
-            if progression:
-                progression(f"Wikipédia {k}/{total} : {terme}…")
-            # dates « William James (1842-1910) » et majuscule initiale
-            recherche = re.sub(r"\s*\(\s*\d{4}\s*(?:-\s*\d{4})?\s*\)\s*$",
-                               " ", terme).strip()
-            if not recherche[0].isupper():
-                recherche = recherche[0].upper() + recherche[1:]
-            try:
-                _titre, extrait = interroger(recherche)
-                texte = phrase(extrait)
-                # page d'homonymie (« nom de famille », « peut désigner ») :
-                # ne pas remplir avec du contenu hors sujet
-                debut = texte[:90].lower()
-                if ("nom de famille" in debut or "peut désigner" in debut
-                        or "homonymie" in debut
-                        or "notamment porté par" in debut):
-                    raise ValueError("homonymie")
-                if not texte:
-                    raise ValueError("résumé vide")
-            except Exception:
-                introuvables.append(terme)
-                time.sleep(1.0)          # évite le 429 de Wikipédia
-                continue
-            s["lignes"][i][j] = texte
-            completes += 1
-            # apprentissage : la définition enrichit aussi le glossaire
-            try:
-                import memoire
-                memoire.injecter_ressource(ue, "definition", terme, texte)
-            except Exception:
-                pass
-            time.sleep(1.2)              # évite le 429 de Wikipédia
-        return completes, introuvables
+        """Délègue au module partagé (même logique que l'interface Flet)."""
+        import completion_wikipedia
+        return completion_wikipedia.completer(self.data, progression)
 
     # ---------------------------------------------------------- Actions 2
     def _choisir_pdf(self):

@@ -1,0 +1,281 @@
+# -*- coding: utf-8 -*-
+"""
+Éditeur de sections dans l'interface Flet : recto/verso, types
+(liste / table / texte / attention), réordonnancement, suppression.
+
+Principe :
+  - l'éditeur possède la liste dans `data` (même modèle que le .docx) ;
+  - l'édition d'un champ met à jour `data` et déclenche `on_contenu`
+    (l'aperçu se met à jour, sans reconstruire les champs — le focus
+    reste donc dans la zone de texte) ;
+  - les opérations structurelles (ajout, suppression, déplacement,
+    changement de type/face) reconstruisent la liste puis `on_structure`.
+"""
+import flet as ft
+
+from . import theme
+
+TYPES = ["liste", "table", "texte", "attention"]
+
+
+# ------------------------------------------------------- conversions texte
+def items_vers_texte(items) -> str:
+    lignes = []
+    for it in items or []:
+        if isinstance(it, dict):
+            t, d = it.get("terme", ""), it.get("detail", "")
+            lignes.append(f"{t} : {d}" if d else str(t))
+        else:
+            lignes.append(str(it))
+    return "\n".join(lignes)
+
+
+def texte_vers_items(texte: str) -> list:
+    items = []
+    for ligne in (texte or "").splitlines():
+        ligne = ligne.strip()
+        if not ligne:
+            continue
+        if " : " in ligne:
+            t, d = ligne.split(" : ", 1)
+            items.append({"terme": t.strip(), "detail": d.strip()})
+        else:
+            items.append(ligne)
+    return items
+
+
+def table_vers_textes(sec: dict) -> tuple[str, str]:
+    colonnes = " | ".join(str(c) for c in sec.get("colonnes", []))
+    lignes = "\n".join(" | ".join(str(c) for c in l)
+                       for l in sec.get("lignes", []))
+    return colonnes, lignes
+
+
+def textes_vers_table(colonnes: str, lignes: str) -> dict:
+    def cellules(s):
+        return [c.strip() for c in s.split(" | ")]
+    return {
+        "colonnes": cellules(colonnes) if colonnes.strip() else [],
+        "lignes": [cellules(l) for l in lignes.splitlines() if l.strip()],
+    }
+
+
+def paragraphes_vers_texte(paras) -> str:
+    return "\n\n".join(str(p) for p in paras or [])
+
+
+def texte_vers_paragraphes(texte: str) -> list:
+    return [p.strip() for p in (texte or "").split("\n\n") if p.strip()]
+
+
+# ------------------------------------------------------------ éditeur
+class EditeurSections:
+    def __init__(self, get_data, on_contenu, on_structure):
+        self.get_data = get_data          # -> dict de fiche
+        self.on_contenu = on_contenu      # champ édité (aperçu seul)
+        self.on_structure = on_structure  # structure modifiée (rebuild)
+        self.liste = ft.Column(spacing=8)
+
+    # ------------------------------------------------------- construction
+    def construire(self) -> ft.Control:
+        self.rebuild()
+        return self.liste
+
+    def rebuild(self):
+        d = self.get_data()
+        self.liste.controls = []
+        for face in ("recto", "verso"):
+            secs = d.get(face, [])
+            self.liste.controls.append(ft.Container(
+                content=ft.Text(face.upper(), size=11,
+                                weight=ft.FontWeight.BOLD,
+                                color=theme.GRIS_TEXTE),
+                padding=ft.Padding(0, 6, 0, 0)))
+            if not secs:
+                self.liste.controls.append(ft.Text("(aucune section)",
+                                                   size=12,
+                                                   color=theme.GRIS_TEXTE))
+            for s in secs:
+                self.liste.controls.append(self._tuile(s))
+
+    def _tuile(self, sec: dict) -> ft.Control:
+        numero = sec.get("numero")
+        couleur = theme.hexc(theme.couleur_section(sec))
+        titre = sec.get("titre") or "(sans titre)"
+
+        def maj_contenu(_=None):
+            self.on_contenu()
+
+        def maj_structure(_=None):
+            self.on_structure()
+            self.rebuild()
+
+        f_titre = ft.TextField(value=titre if sec.get("titre") else "",
+                               label="Titre de la section", expand=True,
+                               on_change=self._champ(sec, "titre", maj_contenu))
+        f_sous = ft.TextField(value=sec.get("sous_titre", ""),
+                              label="Sous-titre", expand=True,
+                              on_change=self._champ(sec, "sous_titre",
+                                                    maj_contenu))
+        f_type = ft.Dropdown(
+            value=sec.get("type", "texte"),
+            options=[ft.dropdown.Option(t) for t in TYPES], width=150,
+            on_select=lambda e: self._changer_type(sec, e.control.value))
+        f_face = ft.Dropdown(
+            value=sec.get("face", "recto"),
+            options=[ft.dropdown.Option("recto"), ft.dropdown.Option("verso")],
+            width=130,
+            on_select=lambda e: self._changer_face(sec, e.control.value))
+        f_num = ft.Dropdown(
+            value=str(numero) if numero else "",
+            options=[ft.dropdown.Option(str(i)) for i in range(1, 9)],
+            width=100,
+            on_select=lambda e: self._changer_numero(sec, e.control.value))
+
+        corps = self._editeur_contenu(sec)
+        actions = ft.Row([
+            ft.IconButton(icon=ft.Icons.ARROW_UPWARD, tooltip="Monter",
+                          on_click=lambda e: self._deplacer(sec, -1)),
+            ft.IconButton(icon=ft.Icons.ARROW_DOWNWARD, tooltip="Descendre",
+                          on_click=lambda e: self._deplacer(sec, +1)),
+            ft.IconButton(icon=ft.Icons.DELETE, tooltip="Supprimer",
+                          icon_color=theme.ATTENTION,
+                          on_click=lambda e: self._supprimer(sec)),
+        ], spacing=0)
+
+        contenu = ft.Column([
+            ft.Row([f_titre, f_sous], spacing=8),
+            ft.Row([f_type, f_face, f_num], spacing=8),
+            ft.Divider(height=1),
+            corps,
+            actions,
+        ], spacing=8)
+        return ft.Container(
+            content=ft.ExpansionTile(
+                title=ft.Row([
+                    ft.Container(content=ft.Text(str(numero or "?"),
+                                                 weight=ft.FontWeight.BOLD,
+                                                 color=ft.Colors.WHITE,
+                                                 size=12),
+                                 bgcolor=couleur, border_radius=6,
+                                 padding=ft.Padding(8, 2, 8, 2)),
+                    ft.Text(titre, size=13),
+                ], spacing=8),
+                subtitle=ft.Text(f"{sec.get('type', 'texte')} · "
+                                 f"{sec.get('face', 'recto')}", size=11,
+                                 color=theme.GRIS_TEXTE),
+                controls=[contenu],
+            ),
+            bgcolor=theme.CARTE, border_radius=8,
+            border=theme.bordure(1, theme.GRIS_LIGNE))
+
+    def _champ(self, sec, cle, callback):
+        def handler(e):
+            sec[cle] = e.control.value
+            callback()
+        return handler
+
+    def _editeur_contenu(self, sec: dict) -> ft.Control:
+        t = sec.get("type", "texte")
+
+        def maj_cle(cle, convertisseur):
+            def handler(e):
+                sec[cle] = convertisseur(e.control.value)
+                self.on_contenu()
+            return handler
+
+        if t == "liste":
+            return ft.TextField(
+                value=items_vers_texte(sec.get("items")), multiline=True,
+                min_lines=3, max_lines=8, expand=True,
+                hint_text="Une ligne par point : Terme : détail",
+                on_change=maj_cle("items", texte_vers_items))
+        if t == "table":
+            col, lig = table_vers_textes(sec)
+            def maj_table(_=None):
+                sec.update(textes_vers_table(f_col.value, f_lig.value))
+                self.on_contenu()
+            f_col = ft.TextField(value=col, label="Colonnes (séparées par |)",
+                                 expand=True, on_change=maj_table)
+            f_lig = ft.TextField(value=lig, multiline=True, min_lines=3,
+                                 max_lines=10, expand=True,
+                                 label="Lignes (une ligne par rangée, "
+                                       "cellules séparées par |)",
+                                 on_change=maj_table)
+            return ft.Column([f_col, f_lig], spacing=6)
+        if t == "attention":
+            return ft.TextField(
+                value=sec.get("texte", ""), multiline=True, min_lines=2,
+                label="Texte d'attention",
+                on_change=maj_cle("texte", str))
+        return ft.TextField(
+            value=paragraphes_vers_texte(sec.get("paragraphes")),
+            multiline=True, min_lines=3, max_lines=10,
+            label="Paragraphes (séparés par une ligne vide)",
+            on_change=maj_cle("paragraphes", texte_vers_paragraphes))
+
+    # ------------------------------------------------------- opérations
+    def _changer_type(self, sec, nouveau):
+        sec["type"] = nouveau
+        sec.pop("items", None)
+        sec.pop("colonnes", None)
+        sec.pop("lignes", None)
+        sec.pop("paragraphes", None)
+        sec.pop("texte", None)
+        self.on_structure()
+        self.rebuild()
+
+    def _changer_face(self, sec, face):
+        ancienne = sec.get("face", "recto")
+        d = self.get_data()
+        if ancienne in d and sec in d[ancienne]:
+            d[ancienne].remove(sec)
+        d.setdefault(face, []).append(sec)
+        sec["face"] = face
+        # renumérotation des deux faces
+        for f in ("recto", "verso"):
+            for i, s in enumerate(d.get(f, []), 1):
+                s["numero"] = i
+        self.on_structure()
+        self.rebuild()
+
+    def _changer_numero(self, sec, valeur):
+        try:
+            sec["numero"] = int(valeur)
+        except (TypeError, ValueError):
+            sec["numero"] = None
+        self.on_contenu()
+
+    def _deplacer(self, sec, sens):
+        d = self.get_data()
+        face = sec.get("face", "recto")
+        secs = d.get(face, [])
+        if sec not in secs:
+            return
+        i = secs.index(sec)
+        j = i + sens
+        if not (0 <= j < len(secs)):
+            return
+        secs[i], secs[j] = secs[j], secs[i]
+        for k, s in enumerate(secs, 1):
+            s["numero"] = k
+        self.on_structure()
+        self.rebuild()
+
+    def _supprimer(self, sec):
+        d = self.get_data()
+        face = sec.get("face", "recto")
+        if sec in d.get(face, []):
+            d[face].remove(sec)
+        self.on_structure()
+        self.rebuild()
+
+    def ajouter(self, face: str):
+        d = self.get_data()
+        secs = d.setdefault(face, [])
+        secs.append({
+            "type": "liste", "titre": "Nouvelle section", "face": face,
+            "numero": len(secs) + 1, "items": [],
+        })
+        self.on_structure()
+        self.rebuild()

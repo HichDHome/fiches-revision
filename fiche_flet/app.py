@@ -289,11 +289,73 @@ def main(page: ft.Page):
         threading.Thread(target=generer_travail, args=(sortie,),
                          daemon=True).start()
 
+    # --------------------------------------------- éditeur de sections
+    from . import editeur
+    ed = editeur.EditeurSections(
+        get_data=lambda: etat["data"],
+        on_contenu=rafraichir,
+        on_structure=rafraichir)
+
+    def ajouter_section(face):
+        ed.ajouter(face)
+        rafraichir()
+
+    carte_sections = ft.Container(
+        content=ft.Column([
+            ft.Row([
+                ft.Text("Sections de la fiche", weight=ft.FontWeight.BOLD),
+                ft.TextButton("＋ Recto",
+                              on_click=lambda e: ajouter_section("recto")),
+                ft.TextButton("＋ Verso",
+                              on_click=lambda e: ajouter_section("verso")),
+            ], spacing=4),
+            ed.construire(),
+        ], spacing=8),
+        bgcolor=theme.CARTE, border_radius=12, padding=14,
+        shadow=ft.BoxShadow(blur_radius=8, color="#1A000000",
+                            offset=ft.Offset(0, 2)))
+
+    # ------------------------------------- complétion Wikipédia (partagée)
+    def completer_wiki_travail():
+        from completion_wikipedia import completer
+        try:
+            barre.visible = True
+            lbl_travail.visible = True
+            lbl_travail.value = "Complétion Wikipédia…"
+            page.update()
+
+            def progression(msg):
+                lbl_travail.value = msg
+                page.update()
+            completes, introuvables = completer(etat["data"], progression)
+            ed.rebuild()
+            rafraichir()
+            msg = f"Wikipédia : {completes} entrées complétées."
+            if introuvables:
+                msg += (" Introuvables : "
+                        + ", ".join(introuvables[:8])
+                        + ("…" if len(introuvables) > 8 else "") + ".")
+            lbl_travail.value = msg
+        except Exception as ex:
+            lbl_travail.value = f"Erreur Wikipédia : {ex}"
+        finally:
+            barre.visible = False
+            page.update()
+
+    def completer_wiki(_=None):
+        if not (etat["data"].get("recto") or etat["data"].get("verso")):
+            page.open(ft.SnackBar(ft.Text(
+                "Rien à compléter : la fiche est vide.")))
+            return
+        threading.Thread(target=completer_wiki_travail, daemon=True).start()
+
     boutons = ft.Row([
         ft.FilledButton("Ouvrir une fiche…", icon=ft.Icons.FOLDER_OPEN,
                         on_click=ouvrir_fiche),
         ft.OutlinedButton("Enregistrer (JSON)", icon=ft.Icons.SAVE,
                           on_click=enregistrer_json),
+        ft.FilledTonalButton("Compléter depuis Wikipédia", icon=ft.Icons.PUBLIC,
+                             on_click=completer_wiki),
         ft.FilledTonalButton("Générer le .docx", icon=ft.Icons.PRINT,
                              on_click=generer),
     ], spacing=8, wrap=True, run_spacing=8)
@@ -307,6 +369,7 @@ def main(page: ft.Page):
                     f_titre, ft.Row([f_sous_titre, f_numero]),
                     f_ue,
                 ], spacing=12)),
+            carte_sections,
             ft.Divider(),
             boutons,
         ], spacing=12, scroll=ft.ScrollMode.AUTO),
