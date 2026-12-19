@@ -119,7 +119,11 @@ def sauvegarder(m):
 
 
 def exporter_rainmeter(dossier=None):
-    """Exporte les stats du glossaire pour le skin Rainmeter Fiches-Revision."""
+    """Exporte les stats du glossaire pour le skin Rainmeter.
+
+    Rainmeter est ABANDONNÉ (phase 2) : ne fait plus rien, conservé
+    uniquement pour la compatibilité avec les appels existants."""
+    return
     m = charger()
     cible = dossier or DOSSIER_RAINMETER
     try:
@@ -157,7 +161,8 @@ def exporter_rainmeter(dossier=None):
 
 
 def rafraichir_rainmeter():
-    """Rafraichit le skin Rainmeter (sans erreur s'il n'est pas charge)."""
+    """Rainmeter abandonné : ne fait plus rien (compatibilité)."""
+    return
     exe = os.path.expandvars(r"%ProgramW6432%\Rainmeter\Rainmeter.exe")
     if os.path.exists(exe):
         try:

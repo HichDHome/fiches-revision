@@ -424,7 +424,19 @@ def main(page: ft.Page):
     conteneur_encyclo = ft.Container(
         content=vue_encyclo, padding=16, expand=True, visible=False)
 
+    # ---------------------------------------------------------- vue UE
+    from . import ues as module_ues
+    vue_ues, raf_ues = module_ues.construire(
+        page, get_ue_courante=lambda: f_ue.value, notifier=statut,
+        sur_changement=lambda: raf_encyclo())
+    conteneur_ues = ft.Container(
+        content=vue_ues, padding=16, expand=True, visible=False)
+
     # sélecteur de vues dans l'en-tête
+    vues = {"fiche": conteneur_fiche, "encyclo": conteneur_encyclo,
+            "ue": conteneur_ues}
+    rafraichisseurs = {"encyclo": raf_encyclo, "ue": raf_ues}
+    boutons_vues = {}
     vue_courante = {"nom": "fiche"}
 
     def style_bouton_vue(active):
@@ -436,18 +448,20 @@ def main(page: ft.Page):
 
     def basculer_vue(nom):
         vue_courante["nom"] = nom
-        conteneur_fiche.visible = nom == "fiche"
-        conteneur_encyclo.visible = nom == "encyclo"
-        btn_fiche.style = style_bouton_vue(nom == "fiche")
-        btn_encyclo.style = style_bouton_vue(nom == "encyclo")
-        if nom == "encyclo":
-            raf_encyclo()
+        for cle, conteneur in vues.items():
+            conteneur.visible = cle == nom
+        for cle, bouton in boutons_vues.items():
+            bouton.style = style_bouton_vue(cle == nom)
+        if nom in rafraichisseurs:
+            rafraichisseurs[nom]()
         page.update()
 
-    btn_fiche = ft.Button("Fiche", style=style_bouton_vue(True),
-                          on_click=lambda e: basculer_vue("fiche"))
-    btn_encyclo = ft.Button("Encyclo", style=style_bouton_vue(False),
-                            on_click=lambda e: basculer_vue("encyclo"))
+    def bouton_vue(nom, label):
+        b = ft.Button(
+            label, style=style_bouton_vue(nom == vue_courante["nom"]),
+            on_click=lambda e: basculer_vue(nom))
+        boutons_vues[nom] = b
+        return b
 
     # en-tête en dégradé (même famille que le bandeau de la fiche)
     entete = ft.Container(
@@ -460,13 +474,14 @@ def main(page: ft.Page):
                 ft.Text("fiches de révision · aperçu live", size=11,
                         color="#FFD9E2EC"),
             ], spacing=1, expand=True),
-            btn_fiche, btn_encyclo,
+            bouton_vue("fiche", "Fiche"),
+            bouton_vue("encyclo", "Encyclo"),
+            bouton_vue("ue", "UE"),
             ft.IconButton(icon=ft.Icons.DARK_MODE, icon_color=ft.Colors.WHITE,
                           tooltip="Thème sombre / clair",
                           on_click=basculer_theme),
         ]))
 
     page.add(entete)
-    page.add(ft.Column([conteneur_fiche, conteneur_encyclo],
-                       expand=True, spacing=0))
+    page.add(ft.Column(list(vues.values()), expand=True, spacing=0))
     rafraichir()

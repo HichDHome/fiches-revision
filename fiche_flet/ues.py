@@ -1,0 +1,301 @@
+# -*- coding: utf-8 -*-
+"""
+Vue « UE » de l'interface Flet — l'Éditeur UE :
+  - unités d'enseignement : ajouter / sélectionner / supprimer
+  - entrées de l'UE : reclasser vers une autre UE, supprimer
+  - injection manuelle d'une ressource (définition, concept, auteur),
+    avec préremplissage Wikipédia du détail
+
+Réutilise memoire.py (par_ue, injecter_ressource, definir_ue,
+supprimer_entree) et parametres.py (UES) — aucune logique dupliquée.
+"""
+import threading
+
+import flet as ft
+
+from . import theme
+
+TYPES = [("definition", "Définition"), ("concept", "Concept"),
+         ("auteur", "Auteur")]
+
+
+def construire(page, get_ue_courante, notifier, sur_changement=None):
+    """Retourne (contrôle de la vue, fonction de rafraîchissement).
+
+    get_ue_courante : UE active dans l'onglet Fiche (défaut d'injection).
+    sur_changement : appelé après toute modification de la mémoire.
+    """
+    etat = {"ue": None}
+
+    def ues():
+        try:
+            import parametres
+            return list(parametres.ues())
+        except Exception:
+            return ["Général"]
+
+    # ---------------------------------------------------- liste des UE
+    liste_ues = ft.Column(spacing=4, scroll=ft.ScrollMode.AUTO, expand=True)
+    f_nouvelle_ue = ft.TextField(label="Nouvelle UE", expand=True)
+
+    def selecteur_ue(nom):
+        etat["ue"] = nom
+        maj_ues()
+        maj_entrees()
+
+    def maj_ues():
+        try:
+            import memoire
+            rep = memoire.par_ue()
+        except Exception:
+            rep = {}
+        if etat["ue"] not in ues():
+            etat["ue"] = ues()[0] if ues() else "Général"
+        cartes = []
+        for nom in ues():
+            n = sum(len(v) for v in rep.get(nom, {}).values())
+            actif = nom == etat["ue"]
+            cartes.append(ft.Container(
+                content=ft.Row([
+                    ft.Text(nom, size=13, expand=True,
+                            weight=ft.FontWeight.BOLD if actif else
+                            ft.FontWeight.NORMAL,
+                            color=theme.hexc(theme.BLEU) if actif
+                            else None),
+                    ft.Text(f"{n} entrée(s)", size=11,
+                            color=theme.GRIS_TEXTE),
+                    ft.IconButton(
+                        icon=ft.Icons.DELETE_OUTLINED, icon_size=18,
+                        tooltip="Supprimer cette UE",
+                        on_click=lambda e, n_nom=nom: supprimer_ue(n_nom)),
+                ], spacing=4),
+                bgcolor=("#FFE8ECFD" if actif else
+                         ft.Colors.SURFACE_CONTAINER_HIGH),
+                border_radius=10, padding=ft.Padding(6, 2, 6, 2),
+                on_click=lambda e, n_nom=nom: selecteur_ue(n_nom)))
+        liste_ues.controls = cartes
+
+    def ajouter_ue(_=None):
+        nom = (f_nouvelle_ue.value or "").strip()
+        if not nom:
+            return
+        try:
+            import parametres
+            parametres.ajouter_ue(nom)
+            f_nouvelle_ue.value = ""
+            etat["ue"] = nom
+            maj_ues()
+            maj_entrees()
+            notifier(f"UE « {nom} » créée.")
+            if sur_changement:
+                sur_changement()
+        except Exception as ex:
+            notifier(str(ex), erreur=True)
+
+    def supprimer_ue(nom):
+        if nom == "Général":
+            notifier("L'UE « Général » ne peut pas être supprimée.",
+                     erreur=True)
+            return
+        try:
+            import parametres
+            parametres.supprimer_ue(nom)
+            if etat["ue"] == nom:
+                etat["ue"] = None
+            maj_ues()
+            maj_entrees()
+            notifier(f"UE « {nom} » supprimée (ses entrées restent dans "
+                     "la mémoire, reclassables).")
+            if sur_changement:
+                sur_changement()
+        except Exception as ex:
+            notifier(str(ex), erreur=True)
+
+    carte_ues = ft.Container(
+        content=ft.Column([
+            ft.Text("Unités d'enseignement", size=15,
+                    weight=ft.FontWeight.BOLD),
+            ft.Row([f_nouvelle_ue,
+                    ft.FilledButton("Ajouter", icon=ft.Icons.ADD,
+                                    style=theme.STYLE_BOUTON,
+                                    on_click=ajouter_ue)]),
+            ft.Divider(),
+            liste_ues,
+        ], spacing=10, expand=True),
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12,
+        padding=16, shadow=theme.OMBRE_CARTE, width=330)
+
+    # ---------------------------------------------------- entrées de l'UE
+    f_type = ft.Dropdown(
+        value="definition",
+        options=[ft.dropdown.Option(v, l) for v, l in TYPES], width=150)
+    f_terme = ft.TextField(label="Terme / nom", expand=True)
+    f_detail = ft.TextField(label="Détail / définition / apport", expand=True,
+                            multiline=True, min_lines=2)
+    liste_entrees = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO,
+                              expand=True)
+    lbl_ue_entrees = ft.Text("", size=13, weight=ft.FontWeight.BOLD)
+
+    def carte_entree(cle, nom, type_r, detail, occurrences=None, ue=None):
+        """Une entrée avec reclassement (dropdown d'UE) et suppression."""
+        cible = ft.Dropdown(
+            value=ue,
+            options=[ft.dropdown.Option(u) for u in ues()], width=190,
+            on_select=lambda e: reclasser(cle, type_r, e.control.value))
+        return ft.Container(
+            content=ft.Column([
+                ft.Row([
+                    ft.Text(nom, size=13, weight=ft.FontWeight.BOLD,
+                            expand=True),
+                    cible,
+                    ft.IconButton(
+                        icon=ft.Icons.DELETE_OUTLINED, icon_size=18,
+                        tooltip="Supprimer l'entrée",
+                        on_click=lambda e: supprimer(cle, type_r)),
+                ], spacing=6),
+                ft.Text(detail or "(sans détail)", size=12,
+                        color=theme.GRIS_TEXTE if not detail else None,
+                        selectable=True),
+                *([ft.Text(f"×{occurrences}", size=10,
+                           color=theme.hexc(theme.TEAL))]
+                  if occurrences and occurrences > 1 else []),
+            ], spacing=3),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH, border_radius=10,
+            padding=ft.Padding(12, 8, 12, 8))
+
+    def reclasser(cle, type_r, nouvelle_ue):
+        try:
+            import memoire
+            if memoire.definir_ue(cle, nouvelle_ue, type_r):
+                notifier(f"« {cle} » reclassé dans « {nouvelle_ue} ».")
+                maj_ues()
+                maj_entrees()
+                if sur_changement:
+                    sur_changement()
+            else:
+                notifier("Entrée introuvable.", erreur=True)
+        except Exception as ex:
+            notifier(str(ex), erreur=True)
+
+    def supprimer(cle, type_r):
+        try:
+            import memoire
+            if memoire.supprimer_entree(cle, type_r):
+                notifier(f"« {cle} » supprimé de la mémoire.")
+                maj_ues()
+                maj_entrees()
+                if sur_changement:
+                    sur_changement()
+            else:
+                notifier("Entrée introuvable.", erreur=True)
+        except Exception as ex:
+            notifier(str(ex), erreur=True)
+
+    def maj_entrees():
+        ue = etat["ue"] or "Général"
+        lbl_ue_entrees.value = f"Entrées — {ue}"
+        try:
+            import memoire
+            rep = memoire.par_ue().get(ue, {})
+        except Exception:
+            rep = {}
+        cartes = []
+        for e in rep.get("definitions", []):
+            cartes.append(carte_entree(
+                e["terme"].lower(), e["terme"], e.get("type", "definition"),
+                e.get("definition", ""), e.get("occurrences"), ue))
+        for e in rep.get("concepts", []):
+            cartes.append(carte_entree(
+                e["terme"].lower(), e["terme"], "concept",
+                e.get("definition", ""), e.get("occurrences"), ue))
+        for e in rep.get("auteurs", []):
+            cartes.append(carte_entree(
+                e["nom"].lower(), e["nom"], "auteur",
+                e.get("contribution", ""), None, ue))
+        liste_entrees.controls = cartes or [ft.Text(
+            "Aucune entrée dans cette UE. Injecte une ressource ci-dessus "
+            "ou génère des fiches.", size=12, color=theme.GRIS_TEXTE)]
+
+    # ---------------------------------------------------- injection
+    def injecter(_=None):
+        type_r = f_type.value or "definition"
+        terme = (f_terme.value or "").strip()
+        detail = (f_detail.value or "").strip()
+        if not terme:
+            notifier("Donne un terme ou un nom.", erreur=True)
+            return
+        try:
+            import memoire
+            ue = etat["ue"] or get_ue_courante() or "Général"
+            statut, message = memoire.injecter_ressource(
+                ue, type_r, terme, detail)
+            notifier(message, erreur=(statut == "invalide"))
+            f_terme.value = ""
+            f_detail.value = ""
+            maj_ues()
+            maj_entrees()
+            if sur_changement:
+                sur_changement()
+        except Exception as ex:
+            notifier(str(ex), erreur=True)
+
+    def preremplir_wiki(_=None):
+        terme = (f_terme.value or "").strip()
+        if not terme:
+            notifier("Donne d'abord un terme à préremplir.", erreur=True)
+            return
+        lbl_prempl.value = f"Recherche Wikipédia de « {terme} »…"
+        lbl_prempl.visible = True
+        page.update()
+
+        def travail():
+            try:
+                import apprendre_wiki
+                _titre, extrait = apprendre_wiki.resume_wikipedia(terme)
+                f_detail.value = " ".join(extrait.split())[:400]
+                lbl_prempl.value = "Détail prérempli — vérifie puis injecte."
+            except Exception as ex:
+                lbl_prempl.value = f"Wikipédia indisponible : {ex}"
+            page.update()
+        threading.Thread(target=travail, daemon=True).start()
+
+    lbl_prempl = ft.Text("", size=11, color=theme.GRIS_TEXTE, visible=False,
+                         expand=True)
+
+    carte_entrees = ft.Container(
+        content=ft.Column([
+            lbl_ue_entrees,
+            ft.Container(
+                content=ft.Column([
+                    ft.Text("Injecter une ressource", size=13,
+                            weight=ft.FontWeight.BOLD),
+                    ft.Row([f_type, f_terme],
+                           spacing=8),
+                    f_detail,
+                    ft.Row([
+                        ft.FilledButton("Injecter", icon=ft.Icons.ADD,
+                                        style=theme.STYLE_BOUTON,
+                                        on_click=injecter),
+                        ft.TextButton("Préremplir depuis Wikipédia",
+                                      icon=ft.Icons.PUBLIC,
+                                      on_click=preremplir_wiki),
+                    ], spacing=8),
+                    lbl_prempl,
+                ], spacing=8),
+                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
+                border_radius=10, padding=12),
+            ft.Divider(),
+            liste_entrees,
+        ], spacing=10, expand=True),
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12,
+        padding=16, shadow=theme.OMBRE_CARTE, expand=True)
+
+    def rafraichir():
+        maj_ues()
+        maj_entrees()
+        page.update()
+
+    rafraichir()
+    vue = ft.Row([carte_ues, carte_entrees], spacing=14, expand=True,
+                 vertical_alignment=ft.CrossAxisAlignment.START)
+    return vue, rafraichir
