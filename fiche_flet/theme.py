@@ -32,6 +32,26 @@ from generateur_docx import COULEURS_SECTIONS, COULEUR_DEFAUT, couleur_section  
 ATTENTION = "#C01E2D"   # bloc « attention »
 BLEU_NUIT = "#1F3A5F"   # bandeau de titre de la fiche
 
+# ------------------------------------------------------------- ombres douces
+# épuré : ombres larges et très légères (pas d'effet « flottant » agressif)
+OMBRE_CARTE = ft.BoxShadow(blur_radius=18, color="#12000000",
+                           offset=ft.Offset(0, 4))
+OMBRE_PAPIER = ft.BoxShadow(blur_radius=30, color="#1C000000",
+                            offset=ft.Offset(0, 8))
+
+# boutons : coins arrondis, hauteur confortable
+STYLE_BOUTON = ft.ButtonStyle(
+    shape=ft.RoundedRectangleBorder(radius=10),
+    padding=ft.Padding(18, 10, 18, 10),
+    elevation=1)
+
+
+def dégradé_entete() -> ft.LinearGradient:
+    """Dégradé bleu nuit → accent, pour les bandeaux (fiche, fenêtre)."""
+    return ft.LinearGradient(
+        colors=[hexc(BLEU_NUIT), hexc(BLEU)],
+        begin=ft.Alignment(-1.0, -1.0), end=ft.Alignment(1.0, 1.0))
+
 
 def hexc(c: str) -> str:
     """« 7B4A21 » → « #FF7B4A21 » (couleur Flet opaque)."""

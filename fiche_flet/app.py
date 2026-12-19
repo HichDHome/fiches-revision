@@ -91,7 +91,22 @@ def main(page: ft.Page):
             d.setdefault("meta", {})["N° CM / Séance"] = f_numero.value.strip()
         elif d.get("meta"):
             d["meta"].pop("N° CM / Séance", None)
-        panneau_apercu.controls = [apercu.apercu_fiche(d)]
+        if not d.get("recto") and not d.get("verso") and not d.get("titre"):
+            panneau_apercu.controls = [ft.Container(
+                content=ft.Column([
+                    ft.Icon(ft.Icons.DESKTOP_WINDOWS_OUTLINED, size=40,
+                            color=theme.GRIS_LIGNE),
+                    ft.Text("Ton aperçu apparaîtra ici", size=14,
+                            weight=ft.FontWeight.BOLD, color=theme.GRIS_TEXTE),
+                    ft.Text("Ouvre une fiche JSON ou extrais un document de "
+                            "cours pour la voir mise en page, comme le .docx.",
+                            size=12, color=theme.GRIS_TEXTE,
+                            text_align=ft.TextAlign.CENTER),
+                ], spacing=10, horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    expand=True),
+                expand=True, alignment=ft.Alignment.CENTER)]
+        else:
+            panneau_apercu.controls = [apercu.apercu_fiche(d)]
         page.update()
 
     def statut(msg: str, erreur: bool = False):
@@ -211,9 +226,8 @@ def main(page: ft.Page):
             barre,
             lbl_travail,
         ], spacing=10),
-        bgcolor=theme.CARTE, border_radius=12, padding=14,
-        shadow=ft.BoxShadow(blur_radius=8, color="#1A000000",
-                            offset=ft.Offset(0, 2)))
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12, padding=14,
+        shadow=theme.OMBRE_CARTE)
 
     # ouvrir une fiche JSON existante
     picker = ft.FilePicker()
@@ -311,9 +325,8 @@ def main(page: ft.Page):
             ], spacing=4),
             ed.construire(),
         ], spacing=8),
-        bgcolor=theme.CARTE, border_radius=12, padding=14,
-        shadow=ft.BoxShadow(blur_radius=8, color="#1A000000",
-                            offset=ft.Offset(0, 2)))
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12, padding=14,
+        shadow=theme.OMBRE_CARTE)
 
     # ------------------------------------- complétion Wikipédia (partagée)
     def completer_wiki_travail():
@@ -351,13 +364,14 @@ def main(page: ft.Page):
 
     boutons = ft.Row([
         ft.FilledButton("Ouvrir une fiche…", icon=ft.Icons.FOLDER_OPEN,
-                        on_click=ouvrir_fiche),
+                        style=theme.STYLE_BOUTON, on_click=ouvrir_fiche),
         ft.OutlinedButton("Enregistrer (JSON)", icon=ft.Icons.SAVE,
+                          style=theme.STYLE_BOUTON,
                           on_click=enregistrer_json),
         ft.FilledTonalButton("Compléter depuis Wikipédia", icon=ft.Icons.PUBLIC,
-                             on_click=completer_wiki),
+                             style=theme.STYLE_BOUTON, on_click=completer_wiki),
         ft.FilledTonalButton("Générer le .docx", icon=ft.Icons.PRINT,
-                             on_click=generer),
+                             style=theme.STYLE_BOUTON, on_click=generer),
     ], spacing=8, wrap=True, run_spacing=8)
 
     carte_form = ft.Container(
@@ -373,9 +387,8 @@ def main(page: ft.Page):
             ft.Divider(),
             boutons,
         ], spacing=12, scroll=ft.ScrollMode.AUTO),
-        width=400, bgcolor=theme.CARTE, border_radius=12, padding=18,
-        shadow=ft.BoxShadow(blur_radius=8, color="#1A000000",
-                            offset=ft.Offset(0, 2)))
+        width=400, bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12, padding=18,
+        shadow=theme.OMBRE_CARTE)
 
     # ------------------------------------------------------------ layout
     def basculer_theme(_=None):
@@ -385,13 +398,29 @@ def main(page: ft.Page):
         page.bgcolor = None
         page.update()
 
-    page.appbar = ft.AppBar(
-        title=ft.Text("Fiches-Révision", weight=ft.FontWeight.BOLD),
-        bgcolor=ft.Colors.SURFACE,
-        actions=[ft.IconButton(icon=ft.Icons.DARK_MODE,
-                               tooltip="Thème sombre / clair",
-                               on_click=basculer_theme)])
+    # en-tête en dégradé (même famille que le bandeau de la fiche)
+    entete = ft.Container(
+        gradient=theme.dégradé_entete(),
+        padding=ft.Padding(22, 14, 22, 14),
+        content=ft.Row([
+            ft.Column([
+                ft.Text("Fiches-Révision", size=19,
+                        weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
+                ft.Text("fiches de révision · aperçu live", size=11,
+                        color="#FFD9E2EC"),
+            ], spacing=1, expand=True),
+            ft.IconButton(icon=ft.Icons.DARK_MODE, icon_color=ft.Colors.WHITE,
+                          tooltip="Thème sombre / clair",
+                          on_click=basculer_theme),
+        ]))
 
+    # l'aperçu est présenté comme une feuille de papier posée sur le bureau
+    feuille = ft.Container(
+        content=panneau_apercu,
+        bgcolor=theme.CARTE, border_radius=14, padding=20,
+        shadow=theme.OMBRE_PAPIER, expand=True)
+
+    page.add(entete)
     page.add(
         ft.Container(
             content=ft.Row([
@@ -400,12 +429,12 @@ def main(page: ft.Page):
                 ft.Container(content=ft.Column([
                     ft.Text("Aperçu (rendu Word, en temps réel)", size=12,
                             color=theme.GRIS_TEXTE),
-                    panneau_apercu,
-                ], spacing=6, expand=True),
+                    feuille,
+                ], spacing=8, expand=True),
                     expand=True, min_width=480),
             ], spacing=14, expand=True,
                vertical_alignment=ft.CrossAxisAlignment.START),
-            padding=14, expand=True,
+            padding=16, expand=True,
         ),
     )
     rafraichir()

@@ -146,48 +146,56 @@ def section(sec: dict) -> ft.Control:
         corps = corps_texte(sec)
     return ft.Container(
         content=ft.Column([bande, ft.Container(corps,
-                                               padding=ft.Padding(12, 10, 12, 10))],
+                                               padding=ft.Padding(14, 12, 14, 12))],
                           spacing=0),
-        bgcolor=theme.CARTE, border_radius=8,
-        shadow=ft.BoxShadow(blur_radius=6, color="#14000000",
-                            offset=ft.Offset(0, 2)))
+        bgcolor=theme.CARTE, border_radius=10,
+        shadow=theme.OMBRE_CARTE)
 
 
 # ------------------------------------------------------------ fiche entière
 def entete_fiche(data: dict) -> ft.Control:
-    """Bandeau de titre + encadré méta (comme en haut du .docx)."""
+    """Bandeau de titre en dégradé + accent + encadré méta (comme le .docx)."""
     bandeau = ft.Container(
-        bgcolor=theme.hexc(theme.BLEU_NUIT),
-        border_radius=8, padding=12,
+        gradient=theme.dégradé_entete(),
+        border_radius=12, padding=ft.Padding(18, 14, 18, 14),
+        shadow=theme.OMBRE_CARTE,
         content=ft.Column([
             ft.Text(data.get("titre") or "Titre de la fiche",
-                    size=17, weight=ft.FontWeight.BOLD,
+                    size=18, weight=ft.FontWeight.BOLD,
                     color=ft.Colors.WHITE),
             *( [ft.Text(data["sous_titre"], italic=True, size=12,
                         color="#FFD9E2EC")] if data.get("sous_titre") else [] ),
             *( [ft.Text(f"UE : {data['ue']}", size=11, color="#FFD9E2EC")]
                if data.get("ue") else [] ),
-        ], spacing=2))
+        ], spacing=3))
+    accent = ft.Container(
+        width=52, height=3, border_radius=2,
+        bgcolor=theme.hexc(theme.TEAL), margin=ft.Margin(2, 8, 0, 0))
     meta = data.get("meta") or {}
     encadre = None
     if meta:
         encadre = ft.Container(
-            bgcolor="#FFEAF0F7", border_radius=8, padding=10,
+            bgcolor="#FFEAF0F7", border_radius=10, padding=12,
             content=ft.Column(
                 [ft.Row([ft.Text(f"{k} :", weight=ft.FontWeight.BOLD,
                                  size=11, color=theme.ENCRE),
                          ft.Text(str(v), size=11, color=theme.GRIS_TEXTE,
                                  expand=True)], spacing=6,
                         vertical_alignment=ft.CrossAxisAlignment.START)
-                 for k, v in meta.items()], spacing=2))
-    return ft.Column([bandeau] + ([encadre] if encadre else []), spacing=6)
+                 for k, v in meta.items()], spacing=3))
+    return ft.Column([bandeau, accent] + ([encadre] if encadre else []),
+                     spacing=6)
 
 
 def apercu_fiche(data: dict) -> ft.Control:
     """La fiche complète : recto | verso côte à côte (comme le A4 paysage)."""
     def face(nom, sections):
-        col = [ft.Text(nom.upper(), size=11, weight=ft.FontWeight.BOLD,
-                       color=theme.GRIS_TEXTE)]
+        pastille = ft.Container(
+            content=ft.Text(nom.upper(), size=10,
+                            weight=ft.FontWeight.BOLD, color=theme.hexc(theme.BLEU)),
+            bgcolor="#FFE8ECFD", border_radius=99,
+            padding=ft.Padding(10, 3, 10, 3))
+        col = [pastille]
         col += [section(s) for s in sections]
         return ft.Column(col, spacing=10, expand=True,
                          scroll=ft.ScrollMode.AUTO)

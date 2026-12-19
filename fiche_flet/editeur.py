@@ -166,7 +166,7 @@ class EditeurSections:
                                  color=theme.GRIS_TEXTE),
                 controls=[contenu],
             ),
-            bgcolor=theme.CARTE, border_radius=8,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH, border_radius=8,
             border=theme.bordure(1, theme.GRIS_LIGNE))
 
     def _champ(self, sec, cle, callback):
