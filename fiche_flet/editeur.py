@@ -176,6 +176,7 @@ class EditeurSections:
         return handler
 
     def _editeur_contenu(self, sec: dict) -> ft.Control:
+        from completion_wikipedia import case_a_completer, definition_encyclo
         t = sec.get("type", "texte")
 
         def maj_cle(cle, convertisseur):
@@ -184,17 +185,87 @@ class EditeurSections:
                 self.on_contenu()
             return handler
 
+        def zone_suggestion(cibles, appliquer):
+            """Suggestion Encyclo en direct : pour la première case vide
+            dont le terme est connu, proposer sa définition apprise."""
+            zone = ft.Column(spacing=4)
+
+            def maj():
+                zone.controls = []
+                try:
+                    import memoire
+                    g = memoire.charger().get("glossaire", {})
+                except Exception:
+                    g = {}
+                for cle, terme, detail in cibles():
+                    if detail and not case_a_completer(detail):
+                        continue
+                    d = definition_encyclo(terme, g)
+                    if not d:
+                        continue
+                    zone.controls.append(ft.Container(
+                        content=ft.Column([
+                            ft.Text(f"« {terme} » est dans ton Encyclo :",
+                                    size=11, color=theme.GRIS_TEXTE),
+                            ft.Text(d[:110] + ("…" if len(d) > 110 else ""),
+                                    size=11, italic=True),
+                            ft.TextButton(
+                                "Utiliser cette définition",
+                                on_click=lambda e, c=cle, d=d:
+                                appliquer(c, d)),
+                        ], spacing=2),
+                        bgcolor="#FFE6F4F2", border_radius=8, padding=8))
+                    break
+            return zone, maj
+
         if t == "liste":
-            return ft.TextField(
+            zone, maj_zone = zone_suggestion(
+                lambda: [(i, it.get("terme", ""), it.get("detail", ""))
+                         for i, it in enumerate(sec.get("items", []))
+                         if isinstance(it, dict)],
+                lambda i, d: appliquer(i, d))
+
+            def maj_liste(e=None):
+                sec["items"] = texte_vers_items(f.value)
+                self.on_contenu()
+                maj_zone()
+
+            def appliquer(i, d):
+                sec["items"][i]["detail"] = d
+                f.value = items_vers_texte(sec["items"])
+                self.on_contenu()
+                maj_zone()
+
+            f = ft.TextField(
                 value=items_vers_texte(sec.get("items")), multiline=True,
                 min_lines=3, max_lines=8, expand=True,
                 hint_text="Une ligne par point : Terme : détail",
-                on_change=maj_cle("items", texte_vers_items))
+                on_change=maj_liste)
+            maj_zone()
+            return ft.Column([f, zone], spacing=6)
         if t == "table":
-            col, lig = table_vers_textes(sec)
+            zone, maj_zone = zone_suggestion(
+                lambda: [((i, j), l[0], l[j] if j < len(l) else "")
+                         for i, l in enumerate(sec.get("lignes", []))
+                         if l for j in range(1, max(len(l), 2))],
+                lambda c, d: appliquer(c, d))
+
             def maj_table(_=None):
                 sec.update(textes_vers_table(f_col.value, f_lig.value))
                 self.on_contenu()
+                maj_zone()
+
+            def appliquer(c, d):
+                i, j = c
+                while len(sec["lignes"][i]) <= j:
+                    sec["lignes"][i].append("")
+                sec["lignes"][i][j] = d
+                _col, lig = table_vers_textes(sec)
+                f_lig.value = lig
+                self.on_contenu()
+                maj_zone()
+
+            col, lig = table_vers_textes(sec)
             f_col = ft.TextField(value=col, label="Colonnes (séparées par |)",
                                  expand=True, on_change=maj_table)
             f_lig = ft.TextField(value=lig, multiline=True, min_lines=3,
@@ -202,7 +273,8 @@ class EditeurSections:
                                  label="Lignes (une ligne par rangée, "
                                        "cellules séparées par |)",
                                  on_change=maj_table)
-            return ft.Column([f_col, f_lig], spacing=6)
+            maj_zone()
+            return ft.Column([f_col, f_lig, zone], spacing=6)
         if t == "attention":
             return ft.TextField(
                 value=sec.get("texte", ""), multiline=True, min_lines=2,

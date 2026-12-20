@@ -9,9 +9,35 @@ anti-429 de Wikipédia, même injection dans le glossaire).
 Usage :
     completes, introuvables = completer(data, progression)
     # data est modifié en place (lignes des tableaux en place)
+
+La complétion est CIRCULAIRE : pour chaque case à remplir, l'application
+chercher d'abord la définition confirmée dans l'Encyclo (glossaire appris
+des fiches précédentes) ; Wikipédia n'est interrogé qu'en complément.
+avec_sources=True retourne aussi la répartition Encyclo/Wikipédia.
 """
 import re
 import time
+
+
+def definition_encyclo(terme, glossaire=None):
+    """Définition apprise pour un terme, si elle est exploitable.
+
+    `glossaire` : dict de memoire (clés = termes en minuscules). Si non
+    fourni, la mémoire est rechargée. Retourne None si inconnu ou vague.
+    """
+    if glossaire is None:
+        try:
+            import memoire
+            glossaire = memoire.charger().get("glossaire", {})
+        except Exception:
+            return None
+    entree = glossaire.get((terme or "").strip().lower())
+    if not entree:
+        return None
+    d = (entree.get("definition") or "").strip()
+    if len(d) < 30 or case_a_completer(d):
+        return None
+    return d
 
 
 def case_a_completer(cellule) -> bool:
@@ -41,15 +67,23 @@ def _phrase(extrait, limite=220) -> str:
     return out
 
 
-def completer(data: dict, progression=None) -> tuple[int, list]:
-    """Remplit les cases vides des tableaux de la fiche avec Wikipédia.
+def completer(data: dict, progression=None, avec_sources=False):
+    """Remplit les cases vides des tableaux de la fiche.
 
-    Retourne (nombre_complétées, liste_des_introuvables).
+    D'abord l'Encyclo (définition apprise), ensuite Wikipédia.
+    Retourne (nombre_complétées, liste_des_introuvables), ou avec
+    avec_sources=True un triplet aussi avec {"encyclo": n, "wikipedia": n}.
     data est modifié en place ; les définitions complétées sont aussi
     injectées dans le glossaire (mémoire).
     """
     import urllib.error
     import apprendre_wiki
+
+    try:
+        import memoire
+        glossaire = memoire.charger().get("glossaire", {})
+    except Exception:
+        glossaire = {}
 
     cibles = []          # (section, index_ligne, index_colonne, terme)
     for face in ("recto", "verso"):
@@ -68,6 +102,7 @@ def completer(data: dict, progression=None) -> tuple[int, list]:
                     if case_a_completer(ligne[j]):
                         cibles.append((s, i, j, terme))
     total, completes, introuvables = len(cibles), 0, []
+    sources = {"encyclo": 0, "wikipedia": 0}
 
     def interroger(recherche):
         """resume_wikipedia avec 3 essais (Wikipédia renvoie 429 si
@@ -86,12 +121,22 @@ def completer(data: dict, progression=None) -> tuple[int, list]:
     ue = data.get("ue", "Général")
     for k, (s, i, j, terme) in enumerate(cibles, 1):
         if progression:
-            progression(f"Wikipédia {k}/{total} : {terme}…")
+            progression(f"Complétion {k}/{total} : {terme}…")
         # dates « William James (1842-1910) » et majuscule initiale
         recherche = re.sub(r"\s*\(\s*\d{4}\s*(?:-\s*\d{4})?\s*\)\s*$",
                            " ", terme).strip()
         if recherche and not recherche[0].isupper():
             recherche = recherche[0].upper() + recherche[1:]
+
+        # 1. l'Encyclo d'abord : une définition déjà apprise et confirmée
+        texte = definition_encyclo(recherche, glossaire)
+        if texte:
+            s["lignes"][i][j] = texte
+            completes += 1
+            sources["encyclo"] += 1
+            continue
+
+        # 2. Wikipédia en complément
         try:
             _titre, extrait = interroger(recherche)
             texte = _phrase(extrait)
@@ -109,6 +154,7 @@ def completer(data: dict, progression=None) -> tuple[int, list]:
             continue
         s["lignes"][i][j] = texte
         completes += 1
+        sources["wikipedia"] += 1
         # apprentissage : la définition enrichit aussi le glossaire
         try:
             import memoire
@@ -116,4 +162,6 @@ def completer(data: dict, progression=None) -> tuple[int, list]:
         except Exception:
             pass
         time.sleep(1.2)              # évite le 429 de Wikipédia
+    if avec_sources:
+        return completes, introuvables, sources
     return completes, introuvables

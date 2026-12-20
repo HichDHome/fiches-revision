@@ -394,11 +394,14 @@ def main(page: ft.Page):
             def progression(msg):
                 lbl_travail.value = msg
                 page.update()
-            completes, introuvables = completer(etat["data"], progression)
+            completes, introuvables, sources = completer(
+                etat["data"], progression, avec_sources=True)
             ed.rebuild()
             rafraichir()
             notifier_changement()   # définitions injectées dans l'Encyclo
-            msg = f"Wikipédia : {completes} entrées complétées."
+            msg = (f"Complétion : {completes} entrées — "
+                   f"Encyclo : {sources['encyclo']}, "
+                   f"Wikipédia : {sources['wikipedia']}.")
             if introuvables:
                 msg += (" Introuvables : "
                         + ", ".join(introuvables[:8])
@@ -423,8 +426,11 @@ def main(page: ft.Page):
         ft.OutlinedButton("Enregistrer", icon=ft.Icons.SAVE,
                           style=theme.STYLE_BOUTON,
                           on_click=enregistrer),
-        ft.FilledTonalButton("Compléter depuis Wikipédia", icon=ft.Icons.PUBLIC,
-                             style=theme.STYLE_BOUTON, on_click=completer_wiki),
+        ft.FilledTonalButton("Compléter la fiche", icon=ft.Icons.AUTO_AWESOME,
+                             style=theme.STYLE_BOUTON,
+                             tooltip="Cases vides : d'abord ton Encyclo, "
+                                     "ensuite Wikipédia",
+                             on_click=completer_wiki),
         ft.FilledTonalButton("Générer le .docx", icon=ft.Icons.PRINT,
                              style=theme.STYLE_BOUTON, on_click=generer),
     ], spacing=8, wrap=True, run_spacing=8)
