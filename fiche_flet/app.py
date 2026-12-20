@@ -21,6 +21,10 @@ try:
 except Exception:
     parametres = None
 
+# Vue affichée au démarrage (« fiche », « encyclo », « ue ») — modifiable
+# via fiche_gui.py --vue <nom> (utilisé par le panneau Ziskbit).
+VUE_INITIALE = "fiche"
+
 
 def _ues():
     try:
@@ -484,4 +488,6 @@ def main(page: ft.Page):
 
     page.add(entete)
     page.add(ft.Column(list(vues.values()), expand=True, spacing=0))
+    if VUE_INITIALE in vues:
+        basculer_vue(VUE_INITIALE)
     rafraichir()
