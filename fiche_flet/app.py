@@ -440,7 +440,7 @@ def main(page: ft.Page):
             ft.Divider(),
             boutons,
         ], spacing=12, scroll=ft.ScrollMode.AUTO),
-        width=470, bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12, padding=18,
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12, padding=18,
         shadow=theme.OMBRE_CARTE)
 
     # ------------------------------------------------------------ layout
@@ -462,16 +462,15 @@ def main(page: ft.Page):
         shadow=theme.OMBRE_PAPIER, expand=True)
 
     conteneur_fiche = ft.Container(
-        content=ft.Row([
-            carte_form,
-            ft.VerticalDivider(width=1),
+        content=ft.ResponsiveRow([
+            ft.Container(content=carte_form, col={"xs": 10, "md": 4}),
             ft.Container(content=ft.Column([
                 ft.Text("Aperçu (rendu Word, en temps réel)", size=12,
                         color=theme.GRIS_TEXTE),
                 feuille,
             ], spacing=8, expand=True),
-                expand=True, min_width=420),
-        ], spacing=14, expand=True,
+                col={"xs": 10, "md": 6}, expand=True),
+        ], columns=10, spacing=14, expand=True,
            vertical_alignment=ft.CrossAxisAlignment.START),
         padding=16, expand=True)
     conteneur_encyclo = ft.Container(
