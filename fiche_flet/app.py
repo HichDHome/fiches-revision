@@ -494,7 +494,7 @@ def main(page: ft.Page):
     def style_bouton_vue(active):
         return ft.ButtonStyle(
             shape=ft.RoundedRectangleBorder(radius=10),
-            bgcolor=ft.Colors.WHITE if active else None,
+            bgcolor=(ft.Colors.WHITE if active else "#2EFFFFFF"),
             color=theme.hexc(theme.BLEU_NUIT) if active else ft.Colors.WHITE,
             padding=ft.Padding(16, 6, 16, 6))
 
