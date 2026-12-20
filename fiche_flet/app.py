@@ -72,10 +72,10 @@ def main(page: ft.Page):
     page.title = "Fiches-Révision — aperçu live"
     page.padding = 0
     try:
-        page.window.width = 1280
-        page.window.height = 820
-        page.window.min_width = 980
-        page.window.min_height = 640
+        page.window.width = 1366
+        page.window.height = 860
+        page.window.min_width = 1100
+        page.window.min_height = 700
     except Exception:
         pass
 
@@ -130,8 +130,7 @@ def main(page: ft.Page):
 
     # ---------------------------------------------------------- documents
     docs = {"chemins": []}
-    lbl_docs = ft.Text("Aucun document", size=12, color=theme.GRIS_TEXTE,
-                       expand=True)
+    lbl_docs = ft.Text("Aucun document", size=12, color=theme.GRIS_TEXTE)
     cases_extraction = {c: ft.Checkbox(label=c, value=True)
                         for c in ("notions", "définitions", "théories",
                                   "auteurs", "courants")}
@@ -215,18 +214,26 @@ def main(page: ft.Page):
 
     carte_docs = ft.Container(
         content=ft.Column([
-            ft.Row([ft.Text("Documents de cours", weight=ft.FontWeight.BOLD),
-                    lbl_docs]),
-            ft.Row(wrap=True, spacing=2, run_spacing=0,
-                   controls=list(cases_extraction.values())),
+            ft.Text("Documents de cours", size=14,
+                    weight=ft.FontWeight.BOLD),
+            lbl_docs,
             ft.Row([
-                ft.FilledTonalButton("Choisir des documents…",
-                                     icon=ft.Icons.UPLOAD_FILE,
-                                     on_click=choisir_docs),
-                ft.FilledButton("Extraire et remplir la fiche",
-                                icon=ft.Icons.AUTO_AWESOME,
-                                on_click=extraire),
-            ], spacing=8, wrap=True, run_spacing=8),
+                cases_extraction["notions"],
+                cases_extraction["définitions"],
+                cases_extraction["théories"],
+            ], spacing=10),
+            ft.Row([
+                cases_extraction["auteurs"],
+                cases_extraction["courants"],
+            ], spacing=10),
+            ft.Row([ft.FilledTonalButton(
+                "Choisir des documents…", icon=ft.Icons.UPLOAD_FILE,
+                style=theme.STYLE_BOUTON, expand=True,
+                on_click=choisir_docs)]),
+            ft.Row([ft.FilledButton(
+                "Extraire et remplir la fiche", icon=ft.Icons.AUTO_AWESOME,
+                style=theme.STYLE_BOUTON, expand=True,
+                on_click=extraire)]),
             barre,
             lbl_travail,
         ], spacing=10),
@@ -391,7 +398,7 @@ def main(page: ft.Page):
             ft.Divider(),
             boutons,
         ], spacing=12, scroll=ft.ScrollMode.AUTO),
-        width=400, bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12, padding=18,
+        width=470, bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12, padding=18,
         shadow=theme.OMBRE_CARTE)
 
     # ------------------------------------------------------------ layout
@@ -421,7 +428,7 @@ def main(page: ft.Page):
                         color=theme.GRIS_TEXTE),
                 feuille,
             ], spacing=8, expand=True),
-                expand=True, min_width=480),
+                expand=True, min_width=420),
         ], spacing=14, expand=True,
            vertical_alignment=ft.CrossAxisAlignment.START),
         padding=16, expand=True)
