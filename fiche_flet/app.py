@@ -102,8 +102,9 @@ def main(page: ft.Page):
                             color=theme.GRIS_LIGNE),
                     ft.Text("Ton aperçu apparaîtra ici", size=14,
                             weight=ft.FontWeight.BOLD, color=theme.GRIS_TEXTE),
-                    ft.Text("Ouvre une fiche JSON ou extrais un document de "
-                            "cours pour la voir mise en page, comme le .docx.",
+                    ft.Text("Ouvre une fiche depuis « Mes fiches » ou "
+                            "extrais un document de cours pour la voir "
+                            "mise en page, comme le .docx.",
                             size=12, color=theme.GRIS_TEXTE,
                             text_align=ft.TextAlign.CENTER),
                 ], spacing=10, horizontal_alignment=ft.CrossAxisAlignment.CENTER,
@@ -240,13 +241,12 @@ def main(page: ft.Page):
         bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12, padding=14,
         shadow=theme.OMBRE_CARTE)
 
-    # ouvrir une fiche JSON existante
-    picker = ft.FilePicker()
+    # ------------------------------------------------------- fiches
+    # Le JSON est un détail technique : l'utilisateur ne le voit jamais.
+    # « Mes fiches » liste les fiches générées ; l'enregistrement et la
+    # génération écrivent le JSON automatiquement, en silence.
 
-    def charger_resultat(e):
-        if not e.files:
-            return
-        chemin = e.files[0].path
+    def charger_chemin(chemin):
         try:
             with open(chemin, encoding="utf-8") as f:
                 d = json.load(f)
@@ -263,37 +263,78 @@ def main(page: ft.Page):
         rafraichir()
         statut(f"Fiche chargée : {os.path.basename(chemin)}")
 
-    picker.on_result = charger_resultat
-    page.services.append(picker)
+    def liste_fiches():
+        """Fiches du dossier de sortie : (nom_docx, chemin_json)."""
+        dossier = _dossier_fiches()
+        try:
+            fichiers = [f for f in os.listdir(dossier)
+                        if f.lower().endswith(".docx")]
+        except OSError:
+            return []
+        fiches = []
+        for f in fichiers:
+            base = os.path.splitext(f)[0]
+            js = os.path.join(dossier, base + ".json")
+            fiches.append((f, js if os.path.exists(js) else None,
+                           os.path.getmtime(os.path.join(dossier, f))))
+        fiches.sort(key=lambda t: -t[2])
+        return fiches
 
-    def ouvrir_fiche(_=None):
-        picker.pick_files(
-            dialog_title="Ouvrir une fiche JSON",
-            file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["json"], allow_multiple=False)
+    def ouvrir_mes_fiches(_=None):
+        fiches = liste_fiches()
+        dlg = ft.AlertDialog(
+            modal=True,
+            title=ft.Text("Mes fiches"),
+            actions=[ft.TextButton(
+                "Fermer", on_click=lambda e: fermer_dialogue(dlg))])
 
-    # enregistrer le JSON
-    picker_save = ft.FilePicker()
+        def fabrique_clic(js):
+            def clic(e):
+                dlg.open = False
+                page.update()
+                if js:
+                    charger_chemin(js)
+                else:
+                    statut("Source de cette fiche introuvable.",
+                           erreur=True)
+            return clic
 
-    def sauver_resultat(e):
-        if not e.file:
-            return
-        chemin = e.file.path
-        if not chemin.endswith(".json"):
-            chemin += ".json"
+        tuiles = [
+            ft.ListTile(
+                leading=ft.Icon(ft.Icons.DESCRIPTION_OUTLINED),
+                title=ft.Text(os.path.splitext(nom)[0], size=13),
+                subtitle=ft.Text(
+                    "prête à modifier" if js else "source absente",
+                    size=11, color=theme.GRIS_TEXTE),
+                on_click=fabrique_clic(js))
+            for nom, js, _mt in fiches]
+        dlg.content = ft.Column(
+            tuiles or [ft.Text(
+                "Aucune fiche pour le moment — extrais un document de "
+                "cours puis génère ta première fiche.",
+                size=12, color=theme.GRIS_TEXTE)],
+            scroll=ft.ScrollMode.AUTO, width=520, height=360, spacing=2)
+        page.open(dlg)
+
+    def fermer_dialogue(dlg):
+        dlg.open = False
+        page.update()
+
+    def enregistrer(discret=False, _=None):
+        """Écrit la fiche dans le dossier des fiches, sans rien demander.
+        Le JSON est créé automatiquement derrière le .docx."""
+        rafraichir()
+        dossier = _dossier_fiches()
+        os.makedirs(dossier, exist_ok=True)
+        base = (etat["data"].get("titre") or "").strip()
+        base = "".join(c if c.isalnum() or c in " -_" else "_"
+                       for c in base).strip(" _")[:60] or "ma_fiche"
+        chemin = os.path.join(dossier, base + ".json")
         with open(chemin, "w", encoding="utf-8") as f:
             json.dump(etat["data"], f, ensure_ascii=False, indent=2)
         etat["chemin_json"] = chemin
-        statut(f"Fiche enregistrée : {os.path.basename(chemin)}")
-
-    picker_save.on_result = sauver_resultat
-    page.services.append(picker_save)
-
-    def enregistrer_json(_=None):
-        rafraichir()
-        base = os.path.basename(etat["chemin_json"] or "ma_fiche.json")
-        picker_save.save_file(dialog_title="Enregistrer la fiche (JSON)",
-                              file_name=base)
+        if not discret:
+            statut(f"Fiche enregistrée dans tes fiches : {base}")
 
     # générer le .docx (réutilise generateur_docx + memoire, comme l'appli Tk)
     def generer_travail(sortie):
@@ -309,7 +350,8 @@ def main(page: ft.Page):
 
     def generer(_=None):
         rafraichir()
-        base = os.path.basename(etat["chemin_json"] or "ma_fiche").rsplit(".", 1)[0]
+        enregistrer(discret=True)   # le JSON est écrit automatiquement
+        base = os.path.basename(etat["chemin_json"]).rsplit(".", 1)[0]
         sortie = os.path.join(_dossier_fiches(), base + ".docx")
         threading.Thread(target=generer_travail, args=(sortie,),
                          daemon=True).start()
@@ -374,11 +416,11 @@ def main(page: ft.Page):
         threading.Thread(target=completer_wiki_travail, daemon=True).start()
 
     boutons = ft.Row([
-        ft.FilledButton("Ouvrir une fiche…", icon=ft.Icons.FOLDER_OPEN,
-                        style=theme.STYLE_BOUTON, on_click=ouvrir_fiche),
-        ft.OutlinedButton("Enregistrer (JSON)", icon=ft.Icons.SAVE,
+        ft.FilledButton("Mes fiches", icon=ft.Icons.FOLDER_OPEN,
+                        style=theme.STYLE_BOUTON, on_click=ouvrir_mes_fiches),
+        ft.OutlinedButton("Enregistrer", icon=ft.Icons.SAVE,
                           style=theme.STYLE_BOUTON,
-                          on_click=enregistrer_json),
+                          on_click=enregistrer),
         ft.FilledTonalButton("Compléter depuis Wikipédia", icon=ft.Icons.PUBLIC,
                              style=theme.STYLE_BOUTON, on_click=completer_wiki),
         ft.FilledTonalButton("Générer le .docx", icon=ft.Icons.PRINT,
