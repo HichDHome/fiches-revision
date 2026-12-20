@@ -15,8 +15,12 @@ import flet as ft
 from . import theme
 
 
-def construire(page, get_ue, notifier):
-    """Retourne (contrôle de la vue, fonction de rafraîchissement)."""
+def construire(page, get_ue, notifier, sur_changement=None):
+    """Retourne (contrôle de la vue, fonction de rafraîchissement).
+
+    sur_changement : appelé après toute modification de la mémoire
+    (injection), pour répercuter sur les autres vues.
+    """
     # ---------------------------------------------------------- recherche
     f_recherche = ft.TextField(
         label="Rechercher sur Wikipédia", hint_text="Terme ou concept…",
@@ -66,6 +70,8 @@ def construire(page, get_ue, notifier):
                                        it.get("texte", ""))
             notifier(f"« {it.get('titre', '')} » ajouté à l'Encyclo.")
             rafraichir_glossaire()
+            if sur_changement:
+                sur_changement()
         except Exception as ex:
             notifier(f"Injection impossible : {ex}", erreur=True)
 
@@ -108,7 +114,7 @@ def construire(page, get_ue, notifier):
             resultats,
         ], spacing=10, expand=True),
         bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12,
-        padding=16, shadow=theme.OMBRE_CARTE, width=420)
+        padding=16, shadow=theme.OMBRE_CARTE)
 
     # ---------------------------------------------------------- glossaire
     stats = ft.Row(spacing=16)
@@ -199,6 +205,9 @@ def construire(page, get_ue, notifier):
     # rafraîchit au premier affichage
     rafraichir_glossaire()
 
-    vue = ft.Row([carte_recherche, carte_glossaire], spacing=14, expand=True,
-                 vertical_alignment=ft.CrossAxisAlignment.START)
+    vue = ft.ResponsiveRow([
+        ft.Container(content=carte_recherche, col={"xs": 10, "md": 4}),
+        ft.Container(content=carte_glossaire, col={"xs": 10, "md": 6}),
+    ], columns=10, spacing=14, expand=True,
+       vertical_alignment=ft.CrossAxisAlignment.START)
     return vue, rafraichir_glossaire

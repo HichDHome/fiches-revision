@@ -123,7 +123,7 @@ def construire(page, get_ue_courante, notifier, sur_changement=None):
             liste_ues,
         ], spacing=10, expand=True),
         bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12,
-        padding=16, shadow=theme.OMBRE_CARTE, width=330)
+        padding=16, shadow=theme.OMBRE_CARTE)
 
     # ---------------------------------------------------- entrées de l'UE
     f_type = ft.Dropdown(
@@ -296,6 +296,9 @@ def construire(page, get_ue_courante, notifier, sur_changement=None):
         page.update()
 
     rafraichir()
-    vue = ft.Row([carte_ues, carte_entrees], spacing=14, expand=True,
-                 vertical_alignment=ft.CrossAxisAlignment.START)
+    vue = ft.ResponsiveRow([
+        ft.Container(content=carte_ues, col={"xs": 10, "md": 4}),
+        ft.Container(content=carte_entrees, col={"xs": 10, "md": 6}),
+    ], columns=10, spacing=14, expand=True,
+       vertical_alignment=ft.CrossAxisAlignment.START)
     return vue, rafraichir

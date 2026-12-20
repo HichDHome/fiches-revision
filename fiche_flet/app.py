@@ -343,6 +343,7 @@ def main(page: ft.Page):
             page.open(ft.SnackBar(ft.Text(
                 f"Fiche générée : {os.path.basename(essai)}"
                 + (f" — {messages}" if messages else ""))))
+            notifier_changement()   # la mémoire a été enrichie
         except Exception as ex:
             page.open(ft.SnackBar(ft.Text(f"Erreur de génération : {ex}"),
                                   bgcolor=ft.Colors.RED_700))
@@ -396,6 +397,7 @@ def main(page: ft.Page):
             completes, introuvables = completer(etat["data"], progression)
             ed.rebuild()
             rafraichir()
+            notifier_changement()   # définitions injectées dans l'Encyclo
             msg = f"Wikipédia : {completes} entrées complétées."
             if introuvables:
                 msg += (" Introuvables : "
@@ -452,9 +454,31 @@ def main(page: ft.Page):
         page.update()
 
     # ------------------------------------------------------- vue Encyclo
+    # Synchro entre les vues : toute modification de la mémoire (glossaire,
+    # UE, génération, complétion Wikipédia…) est répercutée sur les trois
+    # vues, sans jamais écraser la fiche en cours d'édition.
+    raf = {}
+
+    def maj_ues_fiche():
+        try:
+            f_ue.options = [ft.dropdown.Option(u) for u in _ues()]
+            page.update()
+        except Exception:
+            pass
+
+    def notifier_changement():
+        for fn in raf.values():
+            try:
+                fn()
+            except Exception:
+                pass
+        maj_ues_fiche()
+
     from . import encyclo as module_encyclo
     vue_encyclo, raf_encyclo = module_encyclo.construire(
-        page, get_ue=lambda: f_ue.value, notifier=statut)
+        page, get_ue=lambda: f_ue.value, notifier=statut,
+        sur_changement=lambda: notifier_changement())
+    raf["encyclo"] = raf_encyclo
     # l'aperçu est présenté comme une feuille de papier posée sur le bureau
     feuille = ft.Container(
         content=panneau_apercu,
@@ -480,14 +504,16 @@ def main(page: ft.Page):
     from . import ues as module_ues
     vue_ues, raf_ues = module_ues.construire(
         page, get_ue_courante=lambda: f_ue.value, notifier=statut,
-        sur_changement=lambda: raf_encyclo())
+        sur_changement=lambda: notifier_changement())
+    raf["ue"] = raf_ues
     conteneur_ues = ft.Container(
         content=vue_ues, padding=16, expand=True, visible=False)
 
     # sélecteur de vues dans l'en-tête
     vues = {"fiche": conteneur_fiche, "encyclo": conteneur_encyclo,
             "ue": conteneur_ues}
-    rafraichisseurs = {"encyclo": raf_encyclo, "ue": raf_ues}
+    rafraichisseurs = {"fiche": maj_ues_fiche, "encyclo": raf_encyclo,
+                       "ue": raf_ues}
     boutons_vues = {}
     vue_courante = {"nom": "fiche"}
 
