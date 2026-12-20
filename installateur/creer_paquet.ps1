@@ -25,7 +25,6 @@ Copy-Item (Join-Path $racine "icones") "$c\icones" -Recurse -Force
 if (Test-Path (Join-Path $racine "fiche_flet")) {
     Copy-Item (Join-Path $racine "fiche_flet") "$c\fiche_flet" -Recurse -Force
 }
-Copy-Item (Join-Path $racine "rainmeter\Fiches-Revision") "$c\rainmeter\Fiches-Revision" -Recurse -Force
 Copy-Item (Join-Path $racine "installateur") "$c\installateur" -Recurse -Force
 
 # roues hors ligne si preparees (voir LISEZMOI)

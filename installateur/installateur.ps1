@@ -5,13 +5,11 @@
 # Usage (PowerShell) :
 #   powershell -ExecutionPolicy Bypass -File installateur\installateur.ps1
 # Options :
-#   -AvecRainmeter      installe Rainmeter s'il est absent (telechargement officiel)
 #   -SansRaccourcis     ne cree pas les raccourcis
 #   -DossierApp <path>  dossier d'installation personnalise
 #   -DossierTest <path> installe dans un dossier temporaire (tests, sans raccourcis)
 
 param(
-    [switch]$AvecRainmeter,
     [switch]$SansRaccourcis,
     [string]$DossierApp = "",
     [string]$DossierTest = ""
@@ -96,109 +94,22 @@ $srcIcones = Join-Path $racine "icones"
 if (Test-Path $srcIcones) {
     Copy-Item $srcIcones (Join-Path $dossierApp "icones") -Recurse -Force
 }
-# memoriser le chemin de l'appli (pour les scripts du skin)
+# memoriser le chemin de l'appli (pour les outils externes)
 Set-Content -Path (Join-Path $env:LOCALAPPDATA "Fiches-Revision\chemin_app.txt") `
     -Value $dossierApp -Encoding UTF8
 
-# ------------------------------------------------------------- 4. Le skin
-$docs = [Environment]::GetFolderPath("MyDocuments")
-# en mode test, le skin va dans le dossier test (jamais dans le vrai Rainmeter)
-$skinCible = if ($DossierTest) { Join-Path $DossierTest "rainmeter\Skins\Fiches-Revision" }
-             else { Join-Path $docs "Rainmeter\Skins\Fiches-Revision" }
-$skinSrc = Join-Path $racine "rainmeter\Fiches-Revision"
-if (Test-Path $skinSrc) {
-    Log "Installation du skin Rainmeter dans $skinCible"
-    New-Item -ItemType Directory -Force -Path $skinCible | Out-Null
-    Copy-Item "$skinSrc\*" $skinCible -Recurse -Force
-    # chemin de l'appli lisible par les scripts du skin
-    $res = Join-Path $skinCible "@Resources"
-    if (Test-Path $res) {
-        Set-Content -Path (Join-Path $res "chemin_app.txt") `
-            -Value $dossierApp -Encoding UTF8
-    }
-}
-
-# ------------------------------------------------------- 5. Rainmeter (option)
-function RainmeterInstalle {
-    return (Test-Path "$env:ProgramW6432\Rainmeter\Rainmeter.exe") -or
-           (Test-Path "$env:ProgramFiles\Rainmeter\Rainmeter.exe")
-}
-$avecRm = $AvecRainmeter
-if (-not $DossierTest -and -not $AvecRainmeter) {
-    if (RainmeterInstalle) {
-        Log "Rainmeter deja installe : le skin sera charge directement."
-    } else {
-        $rep = Read-Host "Rainmeter n'est pas installe (panneau de bureau). L'installer maintenant ? [o/N]"
-        $avecRm = ($rep -match "^[oOyY]")
-    }
-}
-if ($avecRm -and -not (RainmeterInstalle)) {
-    # Rainmeter est OPTIONNEL : aucun échec ici ne doit bloquer l'application.
-    $rmInst = Join-Path $env:TEMP "Rainmeter-installer.exe"
-    $ok = $false
-    try {
-        Log "Telechargement de Rainmeter (GitHub, release officielle)..."
-        $ProgressPreference = 'SilentlyContinue'
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/rainmeter/rainmeter/releases/latest" `
-            -UseBasicParsing -TimeoutSec 30
-        $url = ($rel.assets | Where-Object { $_.name -match '^Rainmeter-.*\.exe$' } |
-                Select-Object -First 1).browser_download_url
-        if (-not $url) { throw "aucun installeur dans la release" }
-        Invoke-WebRequest -Uri $url -OutFile $rmInst -UseBasicParsing -TimeoutSec 300
-        $ok = $true
-    } catch {
-        Log "  GitHub indisponible ($($_.Exception.Message)) — essai site officiel..."
-        try {
-            Invoke-WebRequest -Uri "https://www.rainmeter.net/release/latest" `
-                -OutFile $rmInst -UseBasicParsing -MaximumRedirection 5 -TimeoutSec 300
-            $ok = $true
-        } catch {
-            Log "Rainmeter : telechargement impossible ($($_.Exception.Message))."
-        }
-    }
-    if ($ok -and (Test-Path $rmInst)) {
-        try {
-            # verifier que c'est un vrai executable (signature MZ), pas une page d'erreur
-            $fs = [System.IO.File]::OpenRead($rmInst)
-            $b = New-Object byte[] 2; $null = $fs.Read($b, 0, 2); $fs.Close()
-            if ([System.Text.Encoding]::ASCII.GetString($b) -eq "MZ") {
-                Log "Installation silencieuse de Rainmeter..."
-                Start-Process -FilePath $rmInst -Wait -ArgumentList "/S", "/SKIPDOTNET"
-                if (RainmeterInstalle) { Log "Rainmeter installe." }
-                else { Log "Rainmeter : installation a verifier manuellement." }
-            } else {
-                Log "Rainmeter : fichier telecharge invalide — passe (facultatif)."
-            }
-        } catch {
-            Log "Rainmeter : installation echouee ($($_.Exception.Message)) — passe (facultatif)."
-        }
-        Remove-Item $rmInst -ErrorAction SilentlyContinue
-    } else {
-        Log "Rainmeter non installe — l'application fonctionne parfaitement sans."
-    }
-}
-# charger le skin si Rainmeter tourne
-if (RainmeterInstalle) {
-    $rm = "$env:ProgramW6432\Rainmeter\Rainmeter.exe"
-    if (-not (Test-Path $rm)) { $rm = "$env:ProgramFiles\Rainmeter\Rainmeter.exe" }
-    try {
-        & $rm "!ActivateConfig" "Fiches-Revision" "Fiches-Revision.ini" 2>$null
-    } catch {}
-}
-
-# --------------------------------------------------------- 6. Raccourcis
+# ------------------------------------------------------------ 4. Raccourcis
 if (-not $SansRaccourcis -and -not $DossierTest) {
     $pyw = Join-Path (Split-Path -Parent ((& $python -c "import sys; print(sys.executable)"))) "pythonw.exe"
     if (-not (Test-Path $pyw)) { $pyw = & $python -c "import sys; print(sys.executable)" }
-    $cible = "$pyw `"$dossierApp\interface.py`""
+    $cible = "$pyw `"$dossierAppiche_gui.py`""
     $wsh = New-Object -ComObject WScript.Shell
     foreach ($lieu in @(
         [Environment]::GetFolderPath("Desktop"),
         (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"))) {
         $lnk = $wsh.CreateShortcut((Join-Path $lieu "Fiches-Révision.lnk"))
         $lnk.TargetPath = $pyw
-        $lnk.Arguments = "`"$dossierApp\interface.py`""
+        $lnk.Arguments = "`"$dossierAppiche_gui.py`""
         $lnk.WorkingDirectory = $dossierApp
         $lnk.IconLocation = Join-Path $dossierApp "icones\psi.png,0"
         $lnk.Description = "Fiches-Révision — fiches de revision + Encyclo"
@@ -207,13 +118,13 @@ if (-not $SansRaccourcis -and -not $DossierTest) {
     Log "Raccourcis crees (Bureau + Menu Demarrer)."
 }
 
-# ------------------------------------------------------------- 7. Fini
+# ---------------------------------------------------------------- 5. Fini
 Log "Installation terminee !"
 if (-not $DossierTest) {
     $lancer = Read-Host "Lancer Fiches-Révision maintenant ? [O/n]"
     if ($lancer -notmatch "^[nN]") {
         Start-Process -FilePath $python `
-            -ArgumentList "`"$dossierApp\interface.py`"" `
+            -ArgumentList "`"$dossierAppiche_gui.py`"" `
             -WorkingDirectory $dossierApp
     }
 }
