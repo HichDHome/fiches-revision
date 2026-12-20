@@ -154,13 +154,6 @@ def main(page: ft.Page):
     picker_docs.on_result = docs_resultat
     page.services.append(picker_docs)
 
-    def choisir_docs(_=None):
-        picker_docs.pick_files(
-            dialog_title="Choisir des documents de cours",
-            file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["pdf", "docx", "doc", "one", "txt", "md"],
-            allow_multiple=True)
-
     def extraire_travail():
         from . import extraction
         try:
@@ -230,7 +223,13 @@ def main(page: ft.Page):
             ft.Row([ft.FilledTonalButton(
                 "Choisir des documents…", icon=ft.Icons.UPLOAD_FILE,
                 style=theme.STYLE_BOUTON, expand=True,
-                on_click=choisir_docs)]),
+                action=ft.PickFiles(
+                    picker_docs,
+                    dialog_title="Choisir des documents de cours",
+                    file_type=ft.FilePickerFileType.CUSTOM,
+                    allowed_extensions=["pdf", "docx", "doc", "one", "txt",
+                                        "md"],
+                    allow_multiple=True))]),
             ft.Row([ft.FilledButton(
                 "Extraire et remplir la fiche", icon=ft.Icons.AUTO_AWESOME,
                 style=theme.STYLE_BOUTON, expand=True,
