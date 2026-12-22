@@ -152,7 +152,7 @@ def main(page: ft.Page):
                                   "auteurs", "courants")}
     lbl_travail = ft.Text("", size=12, color=theme.GRIS_TEXTE, visible=False,
                           expand=True)
-    barre = ft.ProgressBar(visible=False)
+    barre = ft.ProgressBar(color=theme.hexc(theme.BLEU), visible=False)
 
     picker_docs = ft.FilePicker()
 
@@ -218,6 +218,9 @@ def main(page: ft.Page):
             _journal_extraction(f"ERREUR extraction : {ex}")
             lbl_travail.value = f"Erreur d'extraction : {ex}"
             lbl_travail.visible = True
+            page.update()
+        finally:
+            btn_extraire.disabled = False
             barre.visible = False
             page.update()
 
@@ -227,11 +230,17 @@ def main(page: ft.Page):
                 "Choisissez d'abord un ou plusieurs documents de cours "
                 "(PDF, Word, OneNote, texte).")))
             return
+        btn_extraire.disabled = True
         barre.visible = True
         lbl_travail.visible = True
-        lbl_travail.value = "Extraction du texte…"
+        lbl_travail.value = ("Extraction en cours… les PDF scannés peuvent "
+                             "prendre du temps (OCR page par page).")
         page.update()
         threading.Thread(target=extraire_travail, daemon=True).start()
+
+    btn_extraire = ft.FilledButton(
+        "Extraire et remplir la fiche", icon=ft.Icons.AUTO_AWESOME,
+        style=theme.STYLE_BOUTON, expand=True, on_click=extraire)
 
     carte_docs = ft.Container(
         content=ft.Column([
@@ -257,10 +266,7 @@ def main(page: ft.Page):
                     allowed_extensions=["pdf", "docx", "doc", "one", "txt",
                                         "md"],
                     allow_multiple=True))]),
-            ft.Row([ft.FilledButton(
-                "Extraire et remplir la fiche", icon=ft.Icons.AUTO_AWESOME,
-                style=theme.STYLE_BOUTON, expand=True,
-                on_click=extraire)]),
+            ft.Row([btn_extraire]),
             barre,
             lbl_travail,
         ], spacing=10),
