@@ -24,7 +24,10 @@ import sys
 import urllib.parse
 import urllib.request
 
-FICHIER_SOURCES = "sources.json"
+# Résolu relativement à ce fichier, pas au dossier de lancement : l'app peut
+# être lancée depuis n'importe quel répertoire (raccourci, .bat, autre CWD).
+FICHIER_SOURCES = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "sources.json")
 UA = "Fiches-Revision/0.1 (fiches de revision - usage personnel)"
 
 
