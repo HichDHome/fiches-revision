@@ -1,27 +1,19 @@
 # -*- coding: utf-8 -*-
-"""
-Vue « Encyclo » de l'interface Flet :
-  - recherche Wikipédia (résultats cliquables, injection dans le glossaire)
-  - glossaire appris par la mémoire (stats, filtre, définitions)
-
-Réutilise recherche.py (sources ouvertes) et memoire.py (Encyclo) —
-aucune donnée dupliquée.
-"""
+"""Vue « Encyclo » : recherche, glossaire, QCM et nettoyage guidé."""
 import os
 import threading
 
 import flet as ft
 
+from . import logos
 from . import theme
 
 
 def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
     """Retourne (contrôle de la vue, fonction de rafraîchissement).
 
-    sur_changement : appelé après toute modification de la mémoire
-    (injection), pour répercuter sur les autres vues.
-    scan_toutes : callback optionnel (progression) -> stats, qui scanne
-    toutes les fiches enregistrées avec Wikipédia pour produire de la data.
+    `sur_changement` répercute les modifications de la mémoire sur les autres
+    vues. `scan_toutes` est le callback de scan Wikipédia des fiches.
     """
     # ---------------------------------------------------------- recherche
     f_recherche = ft.TextField(
@@ -105,24 +97,31 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
 
     carte_recherche = ft.Container(
         content=ft.Column([
-            ft.Text("Recherche Wikipédia", size=15,
-                    weight=ft.FontWeight.BOLD),
+            ft.Row([
+                ft.Icon(ft.Icons.PUBLIC, color=theme.ACCENT),
+                ft.Text("Recherche Wikipédia", size=15,
+                        weight=ft.FontWeight.BOLD, expand=True),
+            ], spacing=8),
             ft.Row([f_recherche,
                     ft.FilledButton("Rechercher", icon=ft.Icons.SEARCH,
                                     style=theme.STYLE_BOUTON,
                                     on_click=lancer_recherche)]),
             barre_rech, lbl_rech,
-            ft.Divider(),
+            ft.Divider(color=theme.LIGNE),
             resultats,
         ], spacing=10, expand=True),
-        bgcolor=theme.PANEL, border_radius=16,
+        bgcolor=theme.PANEL, border_radius=18,
+        border=theme.bordure(1, theme.LIGNE),
         padding=18, shadow=theme.OMBRE_CARTE_SOMBRE)
 
     # ---------------------------------------------------------- glossaire
-    stats = ft.Row(spacing=16)
+    stats = ft.Row(spacing=10, wrap=True, run_spacing=8)
     f_filtre = ft.TextField(label="Filtrer le glossaire", expand=True,
                             on_change=lambda e: maj_liste_glossaire())
-    liste_glossaire = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO,
+    f_ue_qcm = ft.Dropdown(
+        label="UE du QCM", value="Toutes les UE", width=190,
+        options=[ft.dropdown.Option("Toutes les UE")])
+    liste_glossaire = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO,
                                 expand=True)
 
     def donnees_glossaire():
@@ -139,15 +138,20 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
         return entrees, stats_fiches, confirms, len(m.get("auteurs", {}))
 
     def maj_stats(entrees, fiches, confirms, auteurs):
-        def pastille(valeur, label):
-            return ft.Column([
-                ft.Text(str(valeur), size=17, weight=ft.FontWeight.BOLD,
-                        color=theme.hexc(theme.ACCENT)),
-                ft.Text(label, size=10, color=theme.MUTED),
-            ], spacing=0)
+        def pastille(valeur, label, couleur):
+            return ft.Container(
+                content=ft.Column([
+                    ft.Text(str(valeur), size=18, weight=ft.FontWeight.BOLD,
+                            color=theme.hexc(couleur)),
+                    ft.Text(label, size=10, color=theme.MUTED),
+                ], spacing=0),
+                bgcolor=theme.PANEL_HAUT, border_radius=12,
+                padding=ft.Padding(12, 7, 12, 7), min_width=82)
         stats.controls = [
-            pastille(fiches, "fiches"), pastille(len(entrees), "termes"),
-            pastille(confirms, "confirmés"), pastille(auteurs, "auteurs")]
+            pastille(fiches, "fiches", theme.ACCENT),
+            pastille(len(entrees), "termes", "#FF00A8E8"),
+            pastille(confirms, "confirmés", theme.VERT),
+            pastille(auteurs, "auteurs", "#FFFFB020")]
 
     # -------------------------------------------------- gestion du glossaire
     selection = {}       # cle -> type d'entrée (sélection en cours)
@@ -191,10 +195,11 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
         dlg = ft.AlertDialog(
             modal=True,
             title=ft.Text(f"Supprimer {len(cles)} entrée(s) ?"),
-            content=ft.Text("Cette action est définitive."),
+            content=ft.Text("Cette action est définitive.", width=460),
             actions=[ft.TextButton(
                 "Annuler", on_click=lambda e: page.pop_dialog()),
                 ft.FilledButton("Supprimer",
+                                bgcolor=ft.Colors.RED_700,
                                 on_click=lambda e: _supprimer(cles, dlg))])
         page.show_dialog(dlg)
 
@@ -243,6 +248,101 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
             return
         confirmer_suppression(vides)
 
+    def proposer_nettoyage(candidats):
+        """Propose chaque candidat hors sujet avec sa propre confirmation."""
+        etat = {"index": 0, "supprimes": 0, "conservees": 0}
+        lbl_progression = ft.Text(size=11, color=theme.MUTED)
+        lbl_titre = ft.Text(size=17, weight=ft.FontWeight.BOLD,
+                            selectable=True)
+        lbl_detail = ft.Text(size=12, selectable=True)
+        lbl_raison = ft.Text(size=12, color=theme.MUTED, selectable=True)
+        btn_garder = ft.FilledTonalButton(
+            "Garder cette entrée", on_click=lambda e: decision(False))
+        btn_supprimer = ft.FilledButton(
+            "Supprimer cette entrée", bgcolor=ft.Colors.RED_700,
+            on_click=lambda e: decision(True))
+        dlg = ft.AlertDialog(
+            modal=True,
+            title=ft.Text("Nettoyer les entrées indésirables"),
+            content=ft.Column([
+                lbl_progression,
+                lbl_titre,
+                lbl_detail,
+                lbl_raison,
+                ft.Text(
+                    "La détection est une suggestion : rien n'est supprimé "
+                    "sans ton accord, une entrée à la fois.",
+                    size=11, color=theme.MUTED),
+            ], spacing=10, width=620, height=350,
+                scroll=ft.ScrollMode.AUTO),
+            actions=[
+                ft.TextButton("Annuler", on_click=lambda e: annuler()),
+                btn_garder, btn_supprimer,
+            ])
+
+        def terminer_ou_annuler(annule=False):
+            page.pop_dialog()
+            if annule:
+                notifier(
+                    f"Nettoyage interrompu : {etat['supprimes']} entrée(s) "
+                    f"supprimée(s), {etat['conservees']} conservée(s).")
+            else:
+                notifier(
+                    f"Nettoyage terminé : {etat['supprimes']} entrée(s) "
+                    f"supprimée(s), {etat['conservees']} conservée(s).")
+            _apres_modification()
+
+        def annuler():
+            terminer_ou_annuler(annule=True)
+
+        def afficher():
+            if etat["index"] >= len(candidats):
+                terminer_ou_annuler()
+                return
+            candidat = candidats[etat["index"]]
+            type_label = ("auteur" if candidat["type"] == "auteur"
+                          else "entrée")
+            lbl_progression.value = (
+                f"Proposition {etat['index'] + 1}/{len(candidats)} "
+                f"· {type_label} · UE : {candidat['ue']}")
+            lbl_titre.value = candidat["terme"]
+            lbl_detail.value = candidat["definition"] or "(sans définition)"
+            lbl_raison.value = candidat["raison"]
+
+        def decision(supprimer):
+            if etat["index"] >= len(candidats):
+                return
+            candidat = candidats[etat["index"]]
+            if supprimer:
+                import memoire
+                if memoire.supprimer_entree(candidat["cle"],
+                                            candidat["type"]):
+                    etat["supprimes"] += 1
+                else:
+                    notifier("Entrée introuvable ; elle a peut-être déjà été "
+                             "supprimée.", erreur=True)
+            else:
+                etat["conservees"] += 1
+            etat["index"] += 1
+            afficher()
+            page.update()
+
+        page.show_dialog(dlg)
+        afficher()
+        page.update()
+        return dlg
+
+    def nettoyer_indesirables():
+        """Scanne toute la mémoire et propose une validation individuelle."""
+        import memoire
+        from nettoyage import candidats_indesirables
+        candidats = candidats_indesirables(memoire.charger())
+        if not candidats:
+            notifier("Aucune entrée clairement hors psychologie détectée. "
+                     "Les entrées ambiguës sont conservées.")
+            return
+        proposer_nettoyage(candidats)
+
     def basculer_tout(_=None):
         if courantes and all(cle in selection for cle in courantes):
             selection.clear()
@@ -255,9 +355,19 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
         lbl_selection.value = f"{n} entrée(s) sélectionnée(s)" if n else ""
         btn_supprimer.disabled = n == 0
 
+    def maj_ues_qcm(entrees):
+        from revision import ues_glossaire
+        autres = sorted(set(_ues()) | set(ues_glossaire(dict(entrees))),
+                        key=lambda u: u.casefold())
+        valeurs = ["Toutes les UE"] + autres
+        if f_ue_qcm.value not in valeurs:
+            f_ue_qcm.value = "Toutes les UE"
+        f_ue_qcm.options = [ft.dropdown.Option(v) for v in valeurs]
+
     def maj_liste_glossaire():
         entrees, fiches, confirms, auteurs = donnees_glossaire()
         maj_stats(entrees, fiches, confirms, auteurs)
+        maj_ues_qcm(entrees)
         filtre = (f_filtre.value or "").strip().lower()
         cartes = []
         courantes.clear()
@@ -280,6 +390,8 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
                             value=cle in selection,
                             on_change=lambda e, c=cle, t=type_r:
                             _basculer(c, t, e)),
+                        ft.Icon(ft.Icons.MENU_BOOK_OUTLINED, size=16,
+                                color=theme.ACCENT),
                         ft.Text(terme, size=13, weight=ft.FontWeight.BOLD,
                                 expand=True),
                         ft.TextButton(
@@ -298,6 +410,7 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
                     ft.Text(definition, size=12, selectable=True),
                 ], spacing=3),
                 bgcolor=theme.PANEL_HAUT,
+                border=theme.bordure(1, theme.LIGNE),
                 border_radius=12, padding=ft.Padding(12, 8, 12, 8)))
         liste_glossaire.controls = cartes or [ft.Text(
             "Aucune entrée. Génére des fiches ou complète depuis Wikipédia.",
@@ -311,9 +424,15 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
     btn_nettoyer = ft.TextButton(
         "Nettoyer les entrées vides", icon=ft.Icons.CLEANING_SERVICES,
         on_click=lambda e: nettoyer_vides())
+    btn_nettoyer_indesirables = ft.TextButton(
+        "Nettoyer les entrées indésirables",
+        icon=ft.Icons.FACT_CHECK,
+        tooltip="Scanne tout le glossaire et propose une confirmation une par une",
+        on_click=lambda e: nettoyer_indesirables())
     barre_gestion = ft.Row([
         ft.TextButton("Tout sélectionner / rien", on_click=basculer_tout),
-        btn_supprimer, btn_nettoyer, lbl_selection,
+        btn_supprimer, btn_nettoyer, btn_nettoyer_indesirables,
+        lbl_selection,
     ], spacing=4, wrap=True, run_spacing=4)
 
     def rafraichir_glossaire():
@@ -365,34 +484,43 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
     def lancer_qcm(_=None):
         import memoire
         from . import qcm
-        qcm.ouvrir_qcm(page, memoire.charger().get("glossaire", {}), notifier)
+        qcm.ouvrir_qcm(page, memoire.charger().get("glossaire", {}), notifier,
+                       ue=f_ue_qcm.value)
 
     carte_glossaire = ft.Container(
         content=ft.Column([
             ft.Row([
                 ft.Text("Glossaire appris (Encyclo)", size=15,
                         weight=ft.FontWeight.BOLD, expand=True),
+                f_ue_qcm,
                 ft.FilledTonalButton("Réviser (QCM)", on_click=lancer_qcm),
                 ft.IconButton(icon=ft.Icons.REFRESH,
                               tooltip="Actualiser",
                               on_click=lambda e: rafraichir_glossaire()),
-            ]),
+            ], spacing=8, wrap=True, run_spacing=8),
             stats,
             f_filtre,
             barre_gestion,
             *scan_controls,
-            ft.Divider(),
+            ft.Divider(color=theme.LIGNE),
             liste_glossaire,
         ], spacing=10, expand=True),
-        bgcolor=theme.PANEL, border_radius=16,
+        bgcolor=theme.PANEL, border_radius=18,
+        border=theme.bordure(1, theme.LIGNE),
         padding=18, shadow=theme.OMBRE_CARTE_SOMBRE, expand=True)
 
     # rafraîchit au premier affichage
     rafraichir_glossaire()
 
-    vue = ft.ResponsiveRow([
-        ft.Container(content=carte_recherche, col={"xs": 10, "md": 5, "lg": 4}),
-        ft.Container(content=carte_glossaire, col={"xs": 10, "md": 5, "lg": 6}),
-    ], columns=10, spacing=16, expand=True,
-       vertical_alignment=ft.CrossAxisAlignment.START)
+    bandeau = logos.bandeau_encyclo(page)
+    vue = ft.Column([
+        bandeau,
+        ft.ResponsiveRow([
+            ft.Container(content=carte_recherche,
+                         col={"xs": 10, "md": 5, "lg": 4}),
+            ft.Container(content=carte_glossaire,
+                         col={"xs": 10, "md": 5, "lg": 6}),
+        ], columns=10, spacing=16, expand=True,
+           vertical_alignment=ft.CrossAxisAlignment.START),
+    ], spacing=16, expand=True)
     return vue, rafraichir_glossaire
