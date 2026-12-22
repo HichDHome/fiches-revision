@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-Mémoire de Psychodata : apprentissage persistant entre les fiches.
+Mémoire de Fiches-Revision : apprentissage persistant entre les fiches.
 
-Chaque fiche générée enrichit `memoire_psychodata.json` :
+Chaque fiche générée enrichit `memoire_fiches.json` :
     - glossaire   : termes définis, cumulés et dédupliqués d'une fiche à l'autre
                     (une même définition retrouvée = fiabilité accrue)
     - auteurs     : auteurs cités dans les fiches
@@ -20,24 +20,47 @@ Usage :
 import argparse
 import json
 import os
-import subprocess
 import sys
 from datetime import date
 
 # La base de données vit en dehors du dépôt git et de tout projet lié
-# (Ziskbit, skins...) : %LOCALAPPDATA%\Psychodata — jamais versionnée,
+# (skins...) : %LOCALAPPDATA%\Fiches-Revision — jamais versionnée,
 # jamais publique (contenu dérivé des cours, sous copyright).
 DOSSIER_DONNEES = os.path.join(
-    os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Psychodata")
-FICHIER_MEMOIRE = os.path.join(DOSSIER_DONNEES, "memoire_psychodata.json")
+    os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Fiches-Revision")
+FICHIER_MEMOIRE = os.path.join(DOSSIER_DONNEES, "memoire_fiches.json")
 # anciens emplacements, pour migration automatique
 _CHEMINS_LEGACY = (
     os.path.join(os.path.dirname(os.path.abspath(__file__)),
                  "memoire_psychodata.json"),
     "memoire_psychodata.json",
+    os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")),
+                 "Fiches-Revision", "memoire_psychodata.json"),
 )
-DOSSIER_RAINMETER = os.path.expanduser(
-    "~").replace("\\", "/") + "/Documents/Rainmeter/Skins/Psychodata/@Resources"
+# ancien dossier de données (avant renommage Fiches-Révision)
+_ANCIEN_DOSSIER = os.path.join(
+    os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Fiches-Revision")
+
+
+def _migrer_dossier():
+    """Recopie l'ancien dossier %LOCALAPPDATA%\\Psychodata si nécessaire."""
+    if not os.path.isdir(_ANCIEN_DOSSIER):
+        return
+    try:
+        if not os.path.isdir(DOSSIER_DONNEES):
+            import shutil
+            shutil.copytree(_ANCIEN_DOSSIER, DOSSIER_DONNEES)
+            return
+        # l'ancien fichier mémoire est plus récent (mise à jour pendant
+        # que l'ancienne version tournait) : on le récupère
+        ancien = os.path.join(_ANCIEN_DOSSIER, "memoire_psychodata.json")
+        if os.path.exists(ancien):
+            if not os.path.exists(FICHIER_MEMOIRE) or \
+                    os.path.getmtime(ancien) > os.path.getmtime(FICHIER_MEMOIRE):
+                import shutil
+                shutil.copy2(ancien, FICHIER_MEMOIRE)
+    except OSError:
+        pass
 
 
 def _migrer_vers_local():
@@ -55,6 +78,7 @@ def _migrer_vers_local():
 
 
 def charger():
+    _migrer_dossier()
     _migrer_vers_local()
     if os.path.exists(FICHIER_MEMOIRE):
         with open(FICHIER_MEMOIRE, encoding="utf-8") as f:
@@ -91,45 +115,6 @@ def sauvegarder(m):
         json.dump(m, f, ensure_ascii=False, indent=2)
 
 
-def exporter_rainmeter(dossier=None):
-    """Exporte les stats du glossaire pour le skin Rainmeter Psychodata."""
-    m = charger()
-    cible = dossier or DOSSIER_RAINMETER
-    try:
-        os.makedirs(cible, exist_ok=True)
-    except OSError:
-        return
-    conf = sum(1 for t in m["glossaire"].values()
-               if t.get("occurrences", 1) > 1)
-    lignes = [
-        f"Fiches={len(m['journal'])}",
-        f"Termes={len(m['glossaire'])}",
-        f"Confirmes={conf}",
-        f"Auteurs={len(m['auteurs'])}",
-    ]
-    top = sorted(m["glossaire"].values(),
-                 key=lambda e: -e.get("occurrences", 1))[:8]
-    for i, e in enumerate(top, 1):
-        d = e["definition"][:64] + ("..." if len(e["definition"]) > 64 else "")
-        lignes.append(f"Gloss{i}={e['terme']} - {d}")
-    for i in range(len(top) + 1, 9):
-        lignes.append(f"Gloss{i}=")
-    chemin = os.path.join(cible, "Stats.inc")
-    with open(chemin, "w", encoding="utf-16") as f:
-        f.write("[Variables]\n" + "\n".join(lignes) + "\n")
-
-
-def rafraichir_rainmeter():
-    """Rafraichit le skin Rainmeter (sans erreur s'il n'est pas charge)."""
-    exe = os.path.expandvars(r"%ProgramW6432%\Rainmeter\Rainmeter.exe")
-    if os.path.exists(exe):
-        try:
-            subprocess.run([exe, "!Refresh", "Psychodata"], timeout=10,
-                           creationflags=subprocess.CREATE_NO_WINDOW)
-        except Exception:
-            pass
-
-
 def densite_fiche(data):
     """Nombre de caractères de contenu (proxy de la densité)."""
     n = 0
@@ -154,14 +139,14 @@ def extraire_connaissances(data):
                     if len(ligne) == 2 and (not cols or
                                             "terme" in cols[0] or
                                             "definition" in cols[1]):
-                        if 0 < len(ligne[0]) <= 60:
+                        if 0 < len(ligne[0]) <= 60 and ligne[1].strip():
                             termes.append((ligne[0], ligne[1]))
                     # tableau type Auteur/Contribution
                     if len(ligne) >= 2 and (not cols or "auteur" in cols[0]):
                         auteurs.append((ligne[0], ligne[1]))
             elif s.get("type") == "liste":
                 for it in s.get("items", []):
-                    if isinstance(it, dict):
+                    if isinstance(it, dict) and it.get("detail", "").strip():
                         termes.append((it["terme"], it["detail"]))
     return termes, auteurs
 
@@ -187,7 +172,8 @@ def enregistrer_fiche(data, nom_fichier, police=None, pages=2):
             if definition.strip() != entree["definition"].strip():
                 entree["variantes"] = list(set(
                     entree.get("variantes", []) + [definition.strip()]))[:3]
-                appris["conflits"].append(terme)
+                appris["conflits"].append(
+                    (terme, entree["definition"]))
             else:
                 appris["termes_confirmes"] += 1
         else:
@@ -227,12 +213,6 @@ def enregistrer_fiche(data, nom_fichier, police=None, pages=2):
     })
 
     sauvegarder(m)
-    # Mise a jour du panneau Rainmeter si present
-    try:
-        exporter_rainmeter()
-        rafraichir_rainmeter()
-    except Exception:
-        pass
     return appris
 
 
@@ -341,11 +321,6 @@ def injecter_ressource(ue, type_r, terme, definition):
             }
             retour = "nouveau"
     sauvegarder(m)
-    try:
-        exporter_rainmeter()
-        rafraichir_rainmeter()
-    except Exception:
-        pass
     return retour, f"{type_r} « {terme} » ({retour}, UE {ue})"
 
 
@@ -368,6 +343,33 @@ def definir_ue(cle, ue, type_entree="definition"):
     return False
 
 
+def modifier_entree(cle, terme=None, definition=None, ue=None):
+    """Modifie manuellement une entrée du glossaire (nettoyage).
+
+    Permet de corriger le terme (la clé suit le renommage), la définition
+    et l'UE. Retourne True si l'entrée existe, False sinon.
+    """
+    m = charger()
+    cle = (cle or "").strip().lower()
+    if cle not in m["glossaire"]:
+        return False
+    e = m["glossaire"][cle]
+    if terme is not None and terme.strip():
+        nouveau = terme.strip()
+        if nouveau.lower() != cle:
+            del m["glossaire"][cle]
+            e["terme"] = nouveau
+            m["glossaire"][nouveau.lower()] = e
+    if definition is not None:
+        e["definition"] = definition.strip()
+    if ue is not None and ue.strip():
+        e["ue"] = ue.strip()
+    e["maj"] = date.today().isoformat()
+    e["source"] = "manuel"
+    sauvegarder(m)
+    return True
+
+
 def supprimer_entree(cle, type_entree="definition"):
     """Supprime une entrée de la mémoire (contrôle qualité)."""
     m = charger()
@@ -375,11 +377,6 @@ def supprimer_entree(cle, type_entree="definition"):
     if cle.lower() in dico:
         del dico[cle.lower()]
         sauvegarder(m)
-        try:
-            exporter_rainmeter()
-            rafraichir_rainmeter()
-        except Exception:
-            pass
         return True
     return False
 
@@ -387,8 +384,76 @@ def supprimer_entree(cle, type_entree="definition"):
 # ----------------------------------------------------------------------------
 # CLI
 # ----------------------------------------------------------------------------
+def _bases_noms(noms_fichiers):
+    """Noms normalisés (avec/sans extension) pour retrouver une fiche."""
+    if isinstance(noms_fichiers, str):
+        noms_fichiers = [noms_fichiers]
+    bases = set()
+    for n in noms_fichiers:
+        if not n:
+            continue
+        b = os.path.basename(n)
+        bases.add(b)
+        bases.add(os.path.splitext(b)[0])
+    return bases
+
+
+def _nom_lie(nom, bases):
+    b = os.path.basename(nom or "")
+    return b in bases or os.path.splitext(b)[0] in bases
+
+
+def entrees_liees_fiche(noms_fichiers, m=None):
+    """Clés des entrées du glossaire liées à ces fiches (.docx/.json)."""
+    if m is None:
+        m = charger()
+    bases = _bases_noms(noms_fichiers)
+    return [cle for cle, e in m["glossaire"].items()
+            if any(_nom_lie(f, bases) for f in e.get("fiches", []))]
+
+
+def supprimer_fiche(noms_fichiers, avec_glossaire=False):
+    """Supprime les traces d'une fiche dans la mémoire.
+
+    `noms_fichiers` : un nom ou une liste de noms tels que stockés dans
+    la mémoire (.docx et/ou .json de la fiche ; les noms sans extension
+    sont aussi reconnus, l'historique mélange les deux).
+
+    avec_glossaire=False : les entrées du glossaire liées sont CONSERVÉES
+    et simplement détachées (fiches/occurrences mises à jour).
+    avec_glossaire=True : ces entrées sont SUPPRIMÉES du glossaire.
+
+    Les lignes du journal et des densités de la fiche sont retirées dans
+    les deux cas. Retourne (nb_entrees_liees, nb_entrees_supprimees).
+    """
+    bases = _bases_noms(noms_fichiers)
+    m = charger()
+    liees, supprimees = 0, 0
+    if avec_glossaire:
+        cles = [cle for cle, e in m["glossaire"].items()
+                if any(_nom_lie(f, bases) for f in e.get("fiches", []))]
+        for cle in cles:
+            del m["glossaire"][cle]
+        liees = supprimees = len(cles)
+    else:
+        for e in m["glossaire"].values():
+            fiches = e.get("fiches", [])
+            retirees = [f for f in fiches if _nom_lie(f, bases)]
+            if retirees:
+                liees += 1
+                e["fiches"] = [f for f in fiches if f not in retirees]
+                e["occurrences"] = max(
+                    0, e.get("occurrences", 1) - len(retirees))
+    m["journal"] = [j for j in m.get("journal", [])
+                    if not _nom_lie(j.get("fichier"), bases)]
+    m["densites"] = [d for d in m.get("densites", [])
+                     if not _nom_lie(d.get("fichier"), bases)]
+    sauvegarder(m)
+    return liees, supprimees
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Mémoire de Psychodata")
+    ap = argparse.ArgumentParser(description="Mémoire de Fiches-Revision")
     ap.add_argument("--enregistrer", metavar="FICHE.json")
     ap.add_argument("--police", type=float, default=None)
     ap.add_argument("--pages", type=int, default=2)

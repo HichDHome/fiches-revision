@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-Paramètres locaux de Psychodata (dossiers, UE, préférences).
+Paramètres locaux de Fiches-Revision (dossiers, UE, préférences).
 
-Stockés dans %LOCALAPPDATA%\\Psychodata\\parametres.json — hors du dépôt
+Stockés dans %LOCALAPPDATA%\\Fiches-Revision\\parametres.json — hors du dépôt
 git, comme la base mémoire : ce fichier ne contient jamais de contenu de
 cours, seulement des chemins et des préférences.
 
@@ -31,6 +31,11 @@ DEFAUTS = {
     "ues": list(UES_DEFAUT),
     # police par défaut si la mémoire n'a pas encore de suggestion
     "police_defaut": None,
+    # discipline choisie au premier lancement (appli générique)
+    "discipline": None,
+    # personnalisation : nom affiché de l'appli + icône de fenêtre
+    "nom_app": "Fiches-Révision",
+    "icone": "psi",
 }
 
 
@@ -44,6 +49,9 @@ def charger():
         pass
     if not p.get("ues"):
         p["ues"] = list(UES_DEFAUT)
+    # renommage de l'appli : l'ancien nom enregistré devient le nouveau
+    if p.get("nom_app") in (None, "", "Psychodata"):
+        p["nom_app"] = DEFAUTS["nom_app"]
     return p
 
 
