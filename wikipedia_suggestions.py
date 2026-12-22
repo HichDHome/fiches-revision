@@ -43,6 +43,51 @@ def resume(titre):
     return (d.get("title") or titre, (d.get("extract") or "").strip())
 
 
+def analyser_biographie(texte):
+    """Détecte une biographie Wikipédia (naissance/mort).
+
+    Retourne (suffixe_annees, texte_sans_dates) :
+    - suffixe_annees : None si le texte n'est pas une biographie avec
+      une année exploitable, sinon « (1832-1920) », « (1960-) »… ;
+    - texte_sans_dates : le texte avec les clauses de naissance/mort
+      retirées (les années vont dans le titre de la ligne).
+    """
+    if not texte:
+        return None, texte
+    naiss = mort = None
+    m = re.search(r"\(\s*(\d{4})\s*-\s*(\d{4})\s*\)", texte)
+    if m:
+        naiss, mort = m.group(1), m.group(2)
+    else:
+        m = re.search(r"\bné\b[^.]*?\b(\d{4})\b", texte, re.I)
+        if m:
+            naiss = m.group(1)
+        m = re.search(r"\bmort\b[^.]*?\b(\d{4})\b", texte, re.I)
+        if m:
+            mort = m.group(1)
+    if not naiss and not mort:
+        return None, texte
+    if naiss and mort:
+        suffixe = f"({naiss}-{mort})"
+    elif naiss:
+        suffixe = f"({naiss}-)"
+    else:
+        suffixe = f"(-{mort})"
+
+    t = texte
+    t = re.sub(r"\(\s*\d{4}\s*-\s*\d{4}\s*\)", "", t, count=1)
+    # clauses « né … et mort … », « né … » puis « mort … » avant « est »
+    t = re.sub(r",?\s+né\b[^.]*?(?=(?: et |, )?mort\b)", "", t,
+               count=1, flags=re.I)
+    t = re.sub(r",?\s+né\b[^.]*?(?=,?\s*est\b)", "", t,
+               count=1, flags=re.I)
+    t = re.sub(r",?\s+(?:et\s+)?mort\b[^.]*?(?=,?\s*est\b)", "", t,
+               count=1, flags=re.I)
+    t = re.sub(r",\s+(?=est\b)", " ", t)
+    t = re.sub(r"\s{2,}", " ", t).strip()
+    return suffixe, t
+
+
 def titre_depuis_lien(texte):
     """Extrait le titre d'un article à partir d'un lien Wikipédia.
 

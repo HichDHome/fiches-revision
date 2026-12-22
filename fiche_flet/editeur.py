@@ -550,23 +550,48 @@ class EditeurSections:
     def _montrer_alternative(self, sec, i, terme, texte):
         if self.page is None:
             return
+        import re
+        from wikipedia_suggestions import analyser_biographie
+
+        # Biographie de personnalité : les années de naissance/mort vont
+        # dans le titre de la ligne, et sont retirées du texte Wikipédia.
+        suffixe, texte_net = analyser_biographie(texte)
+        nouveau_terme = None
+        if suffixe:
+            texte = texte_net
+            if not re.search(r"\(\s*\d{4}", terme):
+                nouveau_terme = f"{terme} {suffixe}"
 
         def remplacer(e):
             self.page.pop_dialog()
             while len(sec["lignes"][i]) < 2:
                 sec["lignes"][i].append("")
+            if nouveau_terme:
+                sec["lignes"][i][0] = nouveau_terme
             sec["lignes"][i][1] = texte
             self.on_structure()
             self.rebuild()
             if self.notifier:
-                self.notifier(f"« {terme} » remplacé par la version "
-                              "Wikipédia.")
+                if nouveau_terme:
+                    self.notifier(
+                        f"« {terme} » : années {suffixe} ajoutées au titre, "
+                        "dates retirées du texte.")
+                else:
+                    self.notifier(f"« {terme} » remplacé par la version "
+                                  "Wikipédia.")
 
+        note = (
+            ft.Text(
+                f"Années ajoutées au titre : {suffixe} — dates retirées du texte",
+                size=11, italic=True, color=theme.GRIS_TEXTE)
+            if nouveau_terme else ft.Container())
         dlg = ft.AlertDialog(
             modal=True,
             title=ft.Text(f"Alternative Wikipédia — {terme}"),
             content=ft.Container(
-                content=ft.Text(texte, size=13, selectable=True),
+                content=ft.Column([ft.Text(texte, size=13, selectable=True),
+                                   note], spacing=8,
+                                  scroll=ft.ScrollMode.AUTO),
                 width=540, height=320),
             actions=[ft.TextButton(
                 "Annuler", on_click=lambda e: self.page.pop_dialog()),
