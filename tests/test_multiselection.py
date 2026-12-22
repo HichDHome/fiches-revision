@@ -75,4 +75,16 @@ assert handler(btn_suppr, "disabled") is not True
 handler(btn_suppr, "on_click")(None)
 assert sec["lignes"] == [["b", "définition b"]], sec["lignes"]
 print("OK suppression groupée de deux lignes sélectionnées")
+
+# la dernière ligne supprimée via la multi-sélection retire sa catégorie
+cases_restantes = walk_all(ed.liste, lambda c: isinstance(c, ft.Checkbox), [])
+assert len(cases_restantes) == 1, len(cases_restantes)
+cases_restantes[0]._values["value"] = True
+handler(cases_restantes[0], "on_change")(
+    SimpleNamespace(control=cases_restantes[0]))
+btn_suppr_restant = walk_all(
+    ed.liste, lambda c: texte_de(c) == "Supprimer la sélection", [])[0]
+handler(btn_suppr_restant, "on_click")(None)
+assert DATA["recto"] == [], DATA
+print("OK catégorie vide supprimée automatiquement")
 print("TOUS LES TESTS MULTISÉLECTION SONT PASSÉS")

@@ -20,12 +20,14 @@ def _cercle(couleur: str, taille=8) -> ft.Container:
 def _texte_riche(texte: str, gras: str | None = None,
                  couleur: str | None = None) -> ft.Text:
     """« Terme : détail » avec le terme en gras (comme dans le .docx)."""
+    couleur = couleur or theme.ENCRE
     spans = []
     if gras and texte.lower().startswith(gras.lower()):
-        spans.append(ft.TextSpan(gras, ft.TextStyle(weight=ft.FontWeight.BOLD)))
+        spans.append(ft.TextSpan(
+            gras, ft.TextStyle(weight=ft.FontWeight.BOLD, color=couleur)))
         reste = texte[len(gras):]
         if reste:
-            spans.append(ft.TextSpan(reste))
+            spans.append(ft.TextSpan(reste, ft.TextStyle(color=couleur)))
         return ft.Text(spans=spans, color=couleur, size=13,
                        selectable=True)
     return ft.Text(texte, color=couleur, size=13, selectable=True)
@@ -78,6 +80,7 @@ def corps_liste(sec: dict, couleur: str) -> ft.Control:
             ligne = ft.Row(spacing=6, expand=True,
                            controls=[_cercle(couleur),
                                      ft.Text(str(it), size=13,
+                                             color=theme.ENCRE,
                                              expand=True)])
         items.append(ligne)
     return ft.Column(items, spacing=4) if items else ft.Container()
@@ -108,7 +111,8 @@ def corps_table(sec: dict, couleur: str) -> ft.Control:
         if not any(c.strip() for c in cellules):
             continue          # ligne entièrement vide : résidu à masquer
         lignes.append(ft.DataRow(cells=[
-            ft.DataCell(ft.Text(c, size=12, selectable=True))
+            ft.DataCell(ft.Text(c, size=12, color=theme.ENCRE,
+                                selectable=True))
             for c in cellules]))
     t = ft.DataTable(
         columns=[ft.DataColumn(ft.Text(
@@ -132,7 +136,8 @@ def corps_table(sec: dict, couleur: str) -> ft.Control:
 
 
 def corps_texte(sec: dict) -> ft.Control:
-    return ft.Column([ft.Text(str(p), size=13, selectable=True)
+    return ft.Column([ft.Text(str(p), size=13, color=theme.ENCRE,
+                              selectable=True)
                       for p in sec.get("paragraphes", [])], spacing=4)
 
 

@@ -95,6 +95,24 @@ attention = next(s for s in sections3 if s["titre"] == "Attention particulière"
 assert attention["type"] == "attention" and attention["texte"]
 print("OK puces de section et bloc attention")
 
+# --- une nouvelle extraction remplace les anciennes catégories auto -------
+data = {"recto": [
+    {"type": "table", "titre": "Définitions (à connaître)",
+     "colonnes": ["Terme", "Définition"], "lignes": [["old", "ancien"]]},
+    {"type": "table", "titre": "Mon résumé", "colonnes": ["Terme", "Définition"],
+     "lignes": [["keep", "manuel"]]}],
+    "verso": [{"type": "liste", "titre": "Courants",
+               "items": [{"terme": "old", "detail": ""}]}]}
+nouvelle = {"type": "table", "titre": "Définitions", "auto": True,
+            "colonnes": ["Terme", "Définition"], "lignes": [["new", "nouveau"]]}
+extraction.remplir_fiche(data, {"recto": [nouvelle], "verso": []}, {})
+titres = [s["titre"] for s in data["recto"] + data["verso"]]
+assert "Définitions (à connaître)" not in titres, titres
+assert "Courants" not in titres, titres
+assert "Mon résumé" in titres, titres
+assert nouvelle in data["recto"]
+print("OK anciennes catégories automatiques remplacées, manuel conservé")
+
 # --- densité : la complétion s'arrête à la cible ---------------------------
 import completion_wikipedia
 

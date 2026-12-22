@@ -27,7 +27,7 @@ except Exception:
 
 AUTO_TITRES = {"Concepts et notions clés", "Notions et concepts clés",
                "Définitions", "Théories, lois et modèles",
-               "Auteurs et courants"}
+               "Auteurs et courants", "Auteurs", "Courants"}
 
 # Densité approximative en caractères (A4 paysage, police du modèle) :
 # ~1,5 feuille minimum, ~4 feuilles maximum.
@@ -378,9 +378,26 @@ def analyser_en_sections(texte: str, nom_fichier: str,
             "journal": journal, "total": total}
 
 
+def _est_section_automatique(sec):
+    """Reconnaît aussi les catégories générées par les anciennes versions.
+
+    Les fiches enregistrées avant l'ajout du drapeau `auto` ne portent pas
+    cette marque. On reconnaît leurs titres génériques (éventuellement
+    suivis d'une précision entre parenthèses), sans effacer une catégorie
+    personnalisée comme « Mon résumé ».
+    """
+    if sec.get("auto"):
+        return True
+    titre = _sans_accents((sec.get("titre") or "").strip().lower())
+    titre = re.sub(r"\s*\([^)]*\)", "", titre).strip()
+    titres_auto = {_sans_accents(t.lower()) for t in AUTO_TITRES}
+    return titre in titres_auto
+
+
 def remplir_fiche(data: dict, sections: dict, champs: dict) -> list[str]:
-    """Injecte les sections analysées dans la fiche (les sections auto
-    précédentes sont remplacées, les manuelles conservées).
+    """Injecte les sections analysées dans la fiche (les sections générées
+    et les anciennes catégories automatiques sont remplacées, les
+    catégories manuelles conservées).
 
     `champs` : valeurs actuelles {titre, sous_titre, numero, ue}.
     Retourne la liste des découvertes (en-tête auto) pour le journal.
@@ -388,8 +405,7 @@ def remplir_fiche(data: dict, sections: dict, champs: dict) -> list[str]:
     decouverts = []
     for face in ("recto", "verso"):
         data[face] = [s for s in data.get(face, [])
-                      if not s.get("auto")
-                      and s.get("titre") not in AUTO_TITRES]
+                      if not _est_section_automatique(s)]
     data["recto"] = sections["recto"] + data.get("recto", [])
     data["verso"] = sections["verso"] + data.get("verso", [])
 

@@ -305,6 +305,7 @@ class EditeurSections:
             for i in sorted(selection, reverse=True):
                 if 0 <= i < len(sec["lignes"]):
                     del sec["lignes"][i]
+            self._supprimer_si_vide(sec)
             selection.clear()
             self.on_structure()
             self.rebuild()
@@ -384,9 +385,37 @@ class EditeurSections:
         self.on_structure()
         self.rebuild()
 
+    def _section_vide(self, sec):
+        """True si la dernière entrée d'une catégorie a été retirée."""
+        type_ = sec.get("type", "texte")
+        if type_ == "table":
+            return not sec.get("lignes")
+        if type_ == "liste":
+            return not sec.get("items")
+        if type_ == "texte":
+            return not sec.get("paragraphes")
+        if type_ == "attention":
+            return not (sec.get("texte") or "").strip()
+        return False
+
+    def _supprimer_si_vide(self, sec):
+        """Retire une catégorie vidée, sans déclencher deux sauvegarde."""
+        if not self._section_vide(sec):
+            return False
+        d = self.get_data()
+        face = sec.get("face", "recto")
+        if sec not in d.get(face, []):
+            return False
+        d[face].remove(sec)
+        for f in ("recto", "verso"):
+            for i, s in enumerate(d.get(f, []), 1):
+                s["numero"] = i
+        return True
+
     def _supprimer_ligne(self, sec, i):
         if 0 <= i < len(sec["lignes"]):
             del sec["lignes"][i]
+        self._supprimer_si_vide(sec)
         self.on_structure()
         self.rebuild()
 
@@ -450,6 +479,7 @@ class EditeurSections:
             ligne.append("")
         cible.setdefault("lignes", []).append(ligne)
         del lignes[i]
+        self._supprimer_si_vide(sec)
         self.on_structure()
         self.rebuild()
         if self.notifier:
@@ -828,6 +858,9 @@ class EditeurSections:
         face = sec.get("face", "recto")
         if sec in d.get(face, []):
             d[face].remove(sec)
+        for f in ("recto", "verso"):
+            for i, s in enumerate(d.get(f, []), 1):
+                s["numero"] = i
         self.on_structure()
         self.rebuild()
 
