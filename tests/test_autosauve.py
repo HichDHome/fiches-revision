@@ -178,4 +178,94 @@ clique(btn_suppr)
 d = lire_json()
 assert d["recto"] == [] and d["verso"] == [], d
 print("OK suppression de catégorie persistée automatiquement")
+
+# 6. titres et réordonnancement dans l’aperçu : JSON et Word synchronisés
+JSON_STRUCT = os.path.join(DOSSIER, "fiche_struct.json")
+with open(os.path.join(DOSSIER, "fiche_struct.docx"), "w") as f:
+    f.write("factice")
+with open(JSON_STRUCT, "w", encoding="utf-8") as f:
+    json.dump({
+        "titre": "Structure", "sous_titre": "Sous", "ue": "Psy", "meta": {},
+        "recto": [
+            {"type": "table", "titre": "Section A", "sous_titre": "Sous A",
+             "face": "recto", "numero": 1, "colonnes": ["Terme", "Définition"],
+             "lignes": [["a", "b"]]},
+            {"type": "texte", "titre": "Section B", "face": "recto",
+             "numero": 2, "paragraphes": ["texte"]},
+        ], "verso": []}, f, ensure_ascii=False)
+
+btn = walk_all(page.controls, lambda c: isinstance(c, (ft.FilledButton, ft.OutlinedButton))
+               and texte_de(c) == "Mes fiches", [])[0]
+clique(btn)
+dlg = page.stack[-1]
+tuiles = walk_all(dlg, lambda c: isinstance(c, ft.ListTile), [])
+cible = [t for t in tuiles if texte_de(handler(t, "title")) == "fiche_struct"][0]
+clique(cible)
+
+champ_titre = walk_all(
+    page.controls,
+    lambda c: isinstance(c, ft.TextField)
+    and handler(c, "label") is None and texte_de(c) == "Structure", [])[0]
+champ_titre._values["value"] = "Structure modifiée"
+handler(champ_titre, "on_change")(SimpleNamespace(control=champ_titre))
+with open(JSON_STRUCT, encoding="utf-8") as f:
+    structure = json.load(f)
+assert structure["titre"] == "Structure modifiée", structure
+champ_form = walk_all(
+    page.controls, lambda c: isinstance(c, ft.TextField)
+    and handler(c, "label") == "Titre", [])[0]
+assert texte_de(champ_form) == "Structure modifiée"
+print("OK titre de l’aperçu synchronisé avec le formulaire et le JSON")
+
+champ_ue = walk_all(
+    page.controls,
+    lambda c: isinstance(c, ft.TextField)
+    and handler(c, "label") is None and texte_de(c) == "Psy", [])[0]
+champ_ue._values["value"] = "Psychologie"
+handler(champ_ue, "on_change")(SimpleNamespace(control=champ_ue))
+with open(JSON_STRUCT, encoding="utf-8") as f:
+    structure = json.load(f)
+assert structure["ue"] == "Psychologie"
+champ_ue_form = walk_all(
+    page.controls, lambda c: isinstance(c, ft.Dropdown)
+    and handler(c, "label") == "UE", [])[0]
+assert handler(champ_ue_form, "value") == "Psychologie"
+print("OK UE de l’aperçu synchronisée avec le formulaire")
+
+champ_section = walk_all(
+    page.controls,
+    lambda c: isinstance(c, ft.TextField)
+    and handler(c, "label") is None and texte_de(c) == "Section A", [])[0]
+champ_section._values["value"] = "Section A modifiée"
+handler(champ_section, "on_change")(SimpleNamespace(control=champ_section))
+champ_sous_section = walk_all(
+    page.controls,
+    lambda c: isinstance(c, ft.TextField)
+    and handler(c, "label") is None and texte_de(c) == "Sous A", [])[0]
+champ_sous_section._values["value"] = "Nouveau sous-titre"
+handler(champ_sous_section, "on_change")(
+    SimpleNamespace(control=champ_sous_section))
+with open(JSON_STRUCT, encoding="utf-8") as f:
+    structure = json.load(f)
+section_a = next(s for s in structure["recto"] if s["titre"] == "Section A modifiée")
+assert section_a["sous_titre"] == "Nouveau sous-titre"
+print("OK titre et sous-titre de catégorie éditables")
+
+liste = next(c for c in walk_all(page.controls,
+                                lambda c: isinstance(c, ft.ReorderableListView), [])
+             if len(c.controls) == 2)
+handler(liste, "on_reorder")(SimpleNamespace(old_index=0, new_index=1))
+with open(JSON_STRUCT, encoding="utf-8") as f:
+    structure = json.load(f)
+assert [s["titre"] for s in structure["recto"]] == ["Section B", "Section A modifiée"]
+assert [s["numero"] for s in structure["recto"]] == [1, 2]
+print("OK glisser-déposer persisté et renuméroté")
+
+from generateur_docx import generate
+from docx import Document
+sortie_word = os.path.join(DOSSIER, "structure_word.docx")
+generate(structure, sortie_word, base_fs=7.5)
+xml = Document(sortie_word).element.body.xml
+assert xml.find("SECTION B") < xml.find("SECTION A"), "ordre Word incorrect"
+print("OK ordre des sections conservé dans le DOCX")
 print("TOUS LES TESTS AUTO-SAUVEGARDE SONT PASSÉS")

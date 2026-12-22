@@ -114,6 +114,17 @@ def main(page: ft.Page):
         elif d.get("meta"):
             d["meta"].pop("N° CM / Séance", None)
 
+    def synchroniser_formulaire(champ=None):
+        """Recopie la fiche dans le formulaire après une édition de l’aperçu."""
+        d = etat["data"]
+        f_titre.value = d.get("titre") or ""
+        f_sous_titre.value = d.get("sous_titre") or ""
+        ue = d.get("ue") or ""
+        if champ == "ue" and ue and ue not in _ues():
+            f_ue.options = [ft.dropdown.Option(u) for u in _ues() + [ue]]
+        f_ue.value = ue
+        f_numero.value = (d.get("meta") or {}).get("N° CM / Séance", "")
+
     def rafraichir(_=None):
         synchroniser()
         d = etat["data"]
@@ -134,7 +145,8 @@ def main(page: ft.Page):
                 expand=True, alignment=ft.Alignment.CENTER)]
         else:
             panneau_apercu.controls = [apercu.apercu_fiche(
-                d, on_edit=modification_apercu)]
+                d, on_edit=modification_apercu,
+                on_reorder=reordonner_apercu)]
         page.update()
 
     def statut(msg: str, erreur: bool = False):
@@ -221,17 +233,25 @@ def main(page: ft.Page):
         sauvegarde_auto()
         planifier_apercu()
 
-    def modification_apercu():
+    def modification_apercu(champ=None):
         """Sauvegarde une édition de l’aperçu sans le reconstruire.
 
         Le champ modifié contient déjà la nouvelle valeur : reconstruire la
-        feuille à chaque frappe ferait perdre le focus. L'éditeur latéral
-        est synchronisé, lui, sans toucher au champ en cours.
+        feuille à chaque frappe ferait perdre le focus. Le formulaire et
+        l'éditeur latéral sont synchronisés depuis les données de la fiche.
         """
-        synchroniser()
+        if champ is None:
+            champ = ("ue" if (etat["data"].get("ue") or "")
+                     != (f_ue.value or "") else None)
+        synchroniser_formulaire(champ)
         sauvegarde_auto()
         ed.rebuild()
         page.update()
+
+    def reordonner_apercu():
+        """Sauvegarde un réordonnancement puis reconstruit l’aperçu."""
+        modification_apercu()
+        rafraichir()
 
     # ---------------------------------------------------------- formulaire
     f_titre = ft.TextField(label="Titre", expand=True, on_change=modification)

@@ -34,7 +34,7 @@ def _texte_riche(texte: str, gras: str | None = None,
 
 
 def _champ_edition(valeur, on_change, couleur=theme.ENCRE, taille=13,
-                   multiline=False):
+                   multiline=False, gras=False):
     """Champ discret qui se confond avec le texte du papier."""
     return ft.TextField(
         value=valeur or "", on_change=on_change,
@@ -42,6 +42,7 @@ def _champ_edition(valeur, on_change, couleur=theme.ENCRE, taille=13,
         max_lines=4 if multiline else None,
         border=ft.NoInputBorder(), dense=True, content_padding=0,
         filled=False, color=couleur, text_size=taille,
+        text_style=(ft.TextStyle(weight=ft.FontWeight.BOLD) if gras else None),
         cursor_color=theme.ACCENT, expand=True)
 
 
@@ -73,7 +74,8 @@ def _ecrire_item(sec, i, valeur):
 
 # ------------------------------------------------------------ sections
 def bandeau_section(numero: int | None, titre: str | None,
-                    sous_titre: str | None, couleur: str) -> ft.Control:
+                    sous_titre: str | None, couleur: str,
+                    on_edit=None, sec: dict | None = None) -> ft.Control:
     """Le bandeau de section coloré, identique au modèle Word."""
     ligne = ft.Row(spacing=8)
     if numero:
@@ -82,22 +84,39 @@ def bandeau_section(numero: int | None, titre: str | None,
                             color=theme.texte_sur(couleur[3:]) if couleur.startswith("#FF") else theme.texte_sur(couleur)),
             bgcolor=ft.Colors.with_opacity(0.25, ft.Colors.BLACK),
             border_radius=6, padding=ft.Padding(8, 2, 8, 2)))
-    if titre:
+    editable = on_edit is not None and sec is not None
+    if editable:
+        def changer_titre(e):
+            sec["titre"] = e.control.value
+            on_edit()
+        ligne.controls.append(_champ_edition(
+            titre or "", changer_titre, couleur=ft.Colors.WHITE,
+            taille=14, gras=True))
+    elif titre:
         ligne.controls.append(ft.Text(
             titre, weight=ft.FontWeight.BOLD, size=14,
             color=ft.Colors.WHITE if couleur.startswith("#FF") and
             theme.texte_sur(couleur[3:]) == "#FFFFFFFF" else ft.Colors.WHITE))
-    if not titre and not numero:
+    if not titre and not numero and not editable:
         return ft.Container()
     tete = ft.Container(
         content=ligne, bgcolor=couleur,
         border_radius=ft.BorderRadius(8, 8, 0, 0),
         padding=ft.Padding(12, 6, 12, 6))
     pied = None
-    if sous_titre:
+    if sous_titre or editable:
+        if editable:
+            def changer_sous_titre(e):
+                sec["sous_titre"] = e.control.value
+                on_edit()
+            contenu_sous_titre = _champ_edition(
+                sous_titre or "", changer_sous_titre,
+                couleur=theme.GRIS_TEXTE, taille=11)
+        else:
+            contenu_sous_titre = ft.Text(sous_titre, italic=True, size=11,
+                                         color=theme.GRIS_TEXTE)
         pied = ft.Container(
-            content=ft.Text(sous_titre, italic=True, size=11,
-                            color=theme.GRIS_TEXTE),
+            content=contenu_sous_titre,
             bgcolor=theme.GRIS_LIGNE,
             border_radius=ft.BorderRadius(0, 0, 8, 8),
             padding=ft.Padding(12, 3, 12, 3))
@@ -229,7 +248,8 @@ def section(sec: dict, on_edit=None) -> ft.Control:
     """Une section complète : bandeau + corps, carte blanche."""
     couleur = theme.hexc(theme.couleur_section(sec))
     bande = bandeau_section(sec.get("numero"), sec.get("titre"),
-                            sec.get("sous_titre"), couleur)
+                            sec.get("sous_titre"), couleur,
+                            on_edit=on_edit, sec=sec)
     t = sec.get("type", "texte")
     if t == "liste":
         corps = corps_liste(sec, couleur, on_edit)
@@ -248,58 +268,127 @@ def section(sec: dict, on_edit=None) -> ft.Control:
 
 
 # ------------------------------------------------------------ fiche entière
-def entete_fiche(data: dict) -> ft.Control:
+def entete_fiche(data: dict, on_edit=None) -> ft.Control:
     """Bandeau de titre en dégradé + accent + encadré méta (comme le .docx)."""
+    editable = on_edit is not None
+    if editable:
+        def changer_titre(e):
+            data["titre"] = e.control.value
+            on_edit()
+
+        def changer_sous_titre(e):
+            data["sous_titre"] = e.control.value
+            on_edit()
+
+        def changer_ue(e):
+            data["ue"] = e.control.value
+            on_edit()
+
+        contenus_tete = [
+            _champ_edition(data.get("titre") or "", changer_titre,
+                           couleur=ft.Colors.WHITE, taille=18, gras=True),
+            _champ_edition(data.get("sous_titre") or "", changer_sous_titre,
+                           couleur="#FFD9E2EC", taille=12),
+            _champ_edition(data.get("ue") or "", changer_ue,
+                           couleur="#FFD9E2EC", taille=11),
+        ]
+    else:
+        contenus_tete = [ft.Text(
+            data.get("titre") or "Titre de la fiche",
+            size=18, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)]
+        if data.get("sous_titre"):
+            contenus_tete.append(ft.Text(
+                data["sous_titre"], italic=True, size=12, color="#FFD9E2EC"))
+        if data.get("ue"):
+            contenus_tete.append(ft.Text(
+                f"UE : {data['ue']}", size=11, color="#FFD9E2EC"))
+
     bandeau = ft.Container(
         gradient=theme.dégradé_entete(),
         border_radius=12, padding=ft.Padding(18, 14, 18, 14),
         shadow=theme.OMBRE_CARTE,
-        content=ft.Column([
-            ft.Text(data.get("titre") or "Titre de la fiche",
-                    size=18, weight=ft.FontWeight.BOLD,
-                    color=ft.Colors.WHITE),
-            *( [ft.Text(data["sous_titre"], italic=True, size=12,
-                        color="#FFD9E2EC")] if data.get("sous_titre") else [] ),
-            *( [ft.Text(f"UE : {data['ue']}", size=11, color="#FFD9E2EC")]
-               if data.get("ue") else [] ),
-        ], spacing=3))
+        content=ft.Column(contenus_tete, spacing=3))
     accent = ft.Container(
         width=52, height=3, border_radius=2,
         bgcolor=theme.hexc(theme.TEAL), margin=ft.Margin(2, 8, 0, 0))
     meta = data.get("meta") or {}
     encadre = None
-    if meta:
-        encadre = ft.Container(
-            bgcolor="#FFEAF0F7", border_radius=10, padding=12,
-            content=ft.Column(
+    if meta or editable:
+        if editable:
+            elements = list(meta.items()) or [("N° CM / Séance", "")]
+            lignes_meta = []
+            for k, v in elements:
+                def changer_meta(e, k=k):
+                    data.setdefault("meta", {})[k] = e.control.value
+                    on_edit()
+                lignes_meta.append(ft.Row([
+                    ft.Text(f"{k} :", weight=ft.FontWeight.BOLD,
+                            size=11, color=theme.ENCRE),
+                    _champ_edition(str(v) if v is not None else "",
+                                   changer_meta, couleur=theme.GRIS_TEXTE,
+                                   taille=11),
+                ], spacing=6, vertical_alignment=ft.CrossAxisAlignment.START))
+            contenu_meta = ft.Column(lignes_meta, spacing=3)
+        else:
+            contenu_meta = ft.Column(
                 [ft.Row([ft.Text(f"{k} :", weight=ft.FontWeight.BOLD,
                                  size=11, color=theme.ENCRE),
                          ft.Text(str(v), size=11, color=theme.GRIS_TEXTE,
                                  expand=True)], spacing=6,
                         vertical_alignment=ft.CrossAxisAlignment.START)
-                 for k, v in meta.items()], spacing=3))
+                 for k, v in meta.items()], spacing=3)
+        encadre = ft.Container(
+            bgcolor="#FFEAF0F7", border_radius=10, padding=12,
+            content=contenu_meta)
     return ft.Column([bandeau, accent] + ([encadre] if encadre else []),
                      spacing=6)
 
 
-def apercu_fiche(data: dict, on_edit=None) -> ft.Control:
+def reordonner_sections(data: dict, face: str, ancien, nouveau) -> bool:
+    """Déplace une section dans une face et renumérote la fiche."""
+    if face not in ("recto", "verso") \
+            or not isinstance(ancien, int) or not isinstance(nouveau, int):
+        return False
+    sections = data.setdefault(face, [])
+    if not (0 <= ancien < len(sections)
+            and 0 <= nouveau < len(sections)) or ancien == nouveau:
+        return False
+    section_deplacee = sections.pop(ancien)
+    sections.insert(nouveau, section_deplacee)
+    for i, sec in enumerate(sections, 1):
+        sec["numero"] = i
+        sec["face"] = face
+    return True
+
+
+def apercu_fiche(data: dict, on_edit=None, on_reorder=None) -> ft.Control:
     """La fiche complète : recto | verso côte à côte (comme le A4 paysage)."""
-    def face(nom, sections):
+    def face(nom, cle, sections):
         pastille = ft.Container(
             content=ft.Text(nom.upper(), size=10,
                             weight=ft.FontWeight.BOLD, color=theme.hexc(theme.BLEU)),
             bgcolor="#FFE8ECFD", border_radius=99,
             padding=ft.Padding(10, 3, 10, 3))
         col = [pastille]
-        col += [section(s, on_edit) for s in sections]
+        if on_reorder:
+            def declencher_reorder(e, cle=cle):
+                if reordonner_sections(data, cle, e.old_index, e.new_index):
+                    on_reorder()
+            col.append(ft.ReorderableListView(
+                controls=[section(s, on_edit) for s in sections],
+                spacing=10, expand=True, scroll=ft.ScrollMode.AUTO,
+                show_default_drag_handles=True,
+                on_reorder=declencher_reorder))
+        else:
+            col += [section(s, on_edit) for s in sections]
         return ft.Column(col, spacing=10, expand=True,
                          scroll=ft.ScrollMode.AUTO)
 
     return ft.Column([
-        entete_fiche(data),
-        ft.Row([face("Recto", data.get("recto", [])),
+        entete_fiche(data, on_edit),
+        ft.Row([face("Recto", "recto", data.get("recto", [])),
                 ft.VerticalDivider(width=1, color=theme.GRIS_LIGNE),
-                face("Verso", data.get("verso", []))],
+                face("Verso", "verso", data.get("verso", []))],
                spacing=10, expand=True,
                vertical_alignment=ft.CrossAxisAlignment.START),
     ], spacing=10, expand=True)
