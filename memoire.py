@@ -457,6 +457,74 @@ def supprimer_entree(cle, type_entree="definition"):
 # ----------------------------------------------------------------------------
 # CLI
 # ----------------------------------------------------------------------------
+def _bases_noms(noms_fichiers):
+    """Noms normalisés (avec/sans extension) pour retrouver une fiche."""
+    if isinstance(noms_fichiers, str):
+        noms_fichiers = [noms_fichiers]
+    bases = set()
+    for n in noms_fichiers:
+        if not n:
+            continue
+        b = os.path.basename(n)
+        bases.add(b)
+        bases.add(os.path.splitext(b)[0])
+    return bases
+
+
+def _nom_lie(nom, bases):
+    b = os.path.basename(nom or "")
+    return b in bases or os.path.splitext(b)[0] in bases
+
+
+def entrees_liees_fiche(noms_fichiers, m=None):
+    """Clés des entrées du glossaire liées à ces fiches (.docx/.json)."""
+    if m is None:
+        m = charger()
+    bases = _bases_noms(noms_fichiers)
+    return [cle for cle, e in m["glossaire"].items()
+            if any(_nom_lie(f, bases) for f in e.get("fiches", []))]
+
+
+def supprimer_fiche(noms_fichiers, avec_glossaire=False):
+    """Supprime les traces d'une fiche dans la mémoire.
+
+    `noms_fichiers` : un nom ou une liste de noms tels que stockés dans
+    la mémoire (.docx et/ou .json de la fiche ; les noms sans extension
+    sont aussi reconnus, l'historique mélange les deux).
+
+    avec_glossaire=False : les entrées du glossaire liées sont CONSERVÉES
+    et simplement détachées (fiches/occurrences mises à jour).
+    avec_glossaire=True : ces entrées sont SUPPRIMÉES du glossaire.
+
+    Les lignes du journal et des densités de la fiche sont retirées dans
+    les deux cas. Retourne (nb_entrees_liees, nb_entrees_supprimees).
+    """
+    bases = _bases_noms(noms_fichiers)
+    m = charger()
+    liees, supprimees = 0, 0
+    if avec_glossaire:
+        cles = [cle for cle, e in m["glossaire"].items()
+                if any(_nom_lie(f, bases) for f in e.get("fiches", []))]
+        for cle in cles:
+            del m["glossaire"][cle]
+        liees = supprimees = len(cles)
+    else:
+        for e in m["glossaire"].values():
+            fiches = e.get("fiches", [])
+            retirees = [f for f in fiches if _nom_lie(f, bases)]
+            if retirees:
+                liees += 1
+                e["fiches"] = [f for f in fiches if f not in retirees]
+                e["occurrences"] = max(
+                    0, e.get("occurrences", 1) - len(retirees))
+    m["journal"] = [j for j in m.get("journal", [])
+                    if not _nom_lie(j.get("fichier"), bases)]
+    m["densites"] = [d for d in m.get("densites", [])
+                     if not _nom_lie(d.get("fichier"), bases)]
+    sauvegarder(m)
+    return liees, supprimees
+
+
 def main():
     ap = argparse.ArgumentParser(description="Mémoire de Fiches-Revision")
     ap.add_argument("--enregistrer", metavar="FICHE.json")

@@ -338,6 +338,74 @@ def main(page: ft.Page):
                            erreur=True)
             return clic
 
+        def fabrique_suppression(nom, js):
+            """Bouton corbeille : suppression de la fiche, avec le choix
+            de supprimer ou non les entrées du glossaire qui lui sont
+            liées."""
+            def clic(e):
+                noms_memoire = [nom] + ([os.path.basename(js)] if js else [])
+                liees = 0
+                try:
+                    import memoire
+                    liees = len(memoire.entrees_liees_fiche(noms_memoire))
+                except Exception:
+                    pass
+                msg = ("Le .docx et sa source seront supprimés du dossier.")
+                if liees:
+                    msg += (f"\n\n{liees} entrée(s) du glossaire sont liées "
+                            "à cette fiche : veux-tu les supprimer aussi, "
+                            "ou les garder dans ton Encyclo ?")
+                else:
+                    msg += "\n\nAucune entrée du glossaire n'y est liée."
+                dlg_conf = ft.AlertDialog(
+                    modal=True,
+                    title=ft.Text(
+                        f"Supprimer « {os.path.splitext(nom)[0]} » ?"),
+                    content=ft.Container(
+                        content=ft.Text(msg, size=13), width=480),
+                    actions=[
+                        ft.TextButton(
+                            "Annuler",
+                            on_click=lambda e: page.pop_dialog()),
+                        ft.FilledTonalButton(
+                            "Garder le glossaire",
+                            on_click=lambda e: supprimer_fiche_fichiers(
+                                nom, js, noms_memoire, False)),
+                        ft.FilledButton(
+                            "Supprimer aussi les entrées",
+                            bgcolor=ft.Colors.RED_700,
+                            on_click=lambda e: supprimer_fiche_fichiers(
+                                nom, js, noms_memoire, True)),
+                    ])
+                page.show_dialog(dlg_conf)
+            return clic
+
+        def supprimer_fiche_fichiers(nom, js, noms_memoire, avec_glossaire):
+            page.pop_dialog()          # ferme la confirmation
+            page.pop_dialog()          # ferme « Mes fiches »
+            try:
+                import memoire
+                liees, suppr = memoire.supprimer_fiche(
+                    noms_memoire, avec_glossaire)
+            except Exception as ex:
+                liees, suppr = 0, 0
+                statut(f"Mémoire non mise à jour : {ex}", erreur=True)
+            dossier = _dossier_fiches()
+            for chemin in (os.path.join(dossier, nom), js):
+                if chemin and os.path.exists(chemin):
+                    try:
+                        os.remove(chemin)
+                    except OSError as ex:
+                        statut(f"Suppression impossible : {ex}", erreur=True)
+            notifier_changement()
+            msg = f"Fiche « {os.path.splitext(nom)[0]} » supprimée."
+            if avec_glossaire and suppr:
+                msg += f" {suppr} entrée(s) du glossaire supprimée(s)."
+            elif liees:
+                msg += f" {liees} entrée(s) du glossaire conservée(s)."
+            statut(msg)
+            ouvrir_mes_fiches()      # la liste se rafraîchit
+
         tuiles = [
             ft.ListTile(
                 leading=ft.Icon(ft.Icons.DESCRIPTION_OUTLINED),
@@ -345,6 +413,11 @@ def main(page: ft.Page):
                 subtitle=ft.Text(
                     "prête à modifier" if js else "source absente",
                     size=11, color=theme.GRIS_TEXTE),
+                trailing=ft.IconButton(
+                    icon=ft.Icons.DELETE_OUTLINED,
+                    tooltip="Supprimer cette fiche",
+                    icon_color=theme.ATTENTION,
+                    on_click=fabrique_suppression(nom, js)),
                 on_click=fabrique_clic(js))
             for nom, js, _mt in fiches]
         dlg.content = ft.Column(
