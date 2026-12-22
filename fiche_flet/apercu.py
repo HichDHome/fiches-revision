@@ -92,11 +92,11 @@ def corps_table(sec: dict, couleur: str) -> ft.Control:
     def cellule_texte(c):
         return "" if c is None else str(c)
 
-    tete = ft.DataRow(cells=[
-        ft.DataCell(ft.Text(cellule_texte(c), weight=ft.FontWeight.BOLD,
-                            color=ft.Colors.WHITE, size=12))
-        for c in colonnes])
-    lignes = [tete]
+    # L'en-tête est porté par les DataColumn (texte blanc sur la ligne de
+    # titre colorée) : ne pas ajouter de DataRow d'en-tête, qui serait
+    # invisible (texte blanc sur fond blanc) et ressemblerait à une
+    # première ligne vide.
+    lignes = []
     for l in sec.get("lignes", []):
         # Flet exige autant de DataCells visibles que de DataColumns :
         # on complète les lignes courtes et on tronque les lignes longues
@@ -105,11 +105,15 @@ def corps_table(sec: dict, couleur: str) -> ft.Control:
             l = [l]
         cellules = [cellule_texte(c) for c in l[:n]]
         cellules += [""] * (n - len(cellules))
+        if not any(c.strip() for c in cellules):
+            continue          # ligne entièrement vide : résidu à masquer
         lignes.append(ft.DataRow(cells=[
             ft.DataCell(ft.Text(c, size=12, selectable=True))
             for c in cellules]))
     t = ft.DataTable(
-        columns=[ft.DataColumn(ft.Container()) for _ in colonnes],
+        columns=[ft.DataColumn(ft.Text(
+            cellule_texte(c), weight=ft.FontWeight.BOLD,
+            color=ft.Colors.WHITE, size=12)) for c in colonnes],
         rows=lignes,
         heading_row_color=couleur,
         heading_row_height=34,
