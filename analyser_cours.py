@@ -56,7 +56,7 @@ COURANTS = [
 RE_DEFINITION = re.compile(
     r"^\s*(?:[-•*–]\s*)?"
     r"(?P<terme>[A-ZÀ-ÿ][\wÀ-ÿ'’()\- ]{2,60}?)"
-    r"\s*(?::|—|–|\s+-\s+)\s*(?P<def>.{15,400})\s*$")
+    r"\s*(?::|—|–|\s+-\s+|\|)\s*(?P<def>.{15,400})\s*$")
 # Définition en prose : « Un délire est une interprétation erronée… »
 RE_DEFINITION_EST = re.compile(
     r"^\s*(?:[-•*–]\s*)?(?:Un|Une|Le|La|Les|L')\s+"
@@ -71,6 +71,10 @@ RE_TERME_CREUX = re.compile(
     r"^(?:individus?|patients?|participants?|sujets?|exemples?|objectifs?|"
     r"cas|gens|personnes|remarques?|notes?|questions?|reponses?|réponses?)"
     r"\s*(?:n[o°]?\s*)?\d*\s*$", re.IGNORECASE)
+# terme seul (sans définition) : puce ou ligne courte non prose
+RE_PUCE_TERME = re.compile(r"^\s*[▸•*\-]\s+")
+RE_TERME_SEUL = re.compile(
+    r"^\s*(?:[▸•*\-]\s+)?(?P<terme>[A-ZÀ-ÿ][\wÀ-ÿ'’()\- ]{1,60}?)\s*$")
 # URLs, pièces jointes et références : jamais des termes de cours
 RE_URL = re.compile(
     r"https?://|www\.|\.(?:jpe?g|png|gif|pdf|docx?|mp4?)", re.IGNORECASE)
@@ -258,6 +262,7 @@ def analyser(texte, auteurs_supplementaires=(), auteurs_defaut=None):
     'theories': [...], 'auteurs': [...], 'courants': [...]}."""
     texte_n = _sans_accents(texte.lower())
     definitions, notions, theories = [], [], []
+    termes_seuls = []
 
     for ligne in texte.splitlines():
         m = RE_DEFINITION.match(ligne)
@@ -272,10 +277,41 @@ def analyser(texte, auteurs_supplementaires=(), auteurs_defaut=None):
             continue
         terme = _nettoyer_terme(m.group("terme"))
         d = re.sub(r"\s+", " ", m.group("def").strip())
+        # En-têtes de tableaux Word (« Terme | Définition / repère »).
+        norm_terme = _sans_accents(terme).lower()
+        norm_def = _sans_accents(d).lower()
+        if "|" in ligne and norm_terme in {
+                "terme", "donnee", "danger", "element", "auteur",
+                "theorie", "courant"} and any(
+                mot in norm_def for mot in (
+                    "definition", "element", "consequence", "contenu",
+                    "apport", "objet", "figure", "repere")):
+            continue
         # filtre les faux positifs (titre de page, ligne de tableau,
         # URL, légende, titre de section)
         if len(d) >= 15 and _terme_exploitable(terme, ligne):
             definitions.append((terme, d))
+
+    # Termes présents sans définition dans le document : on les ajoute
+    # quand même à la fiche (définition vide, à compléter ensuite).
+    for ligne in texte.splitlines():
+        brut = ligne.strip()
+        if not brut or brut.startswith("====="):
+            continue
+        est_puce = bool(RE_PUCE_TERME.match(brut))
+        bas = brut.lower()
+        if not est_puce and (" est " in bas or " sont " in bas
+                             or len(brut) > 50):
+            continue
+        m = RE_TERME_SEUL.match(brut)
+        if not m:
+            continue
+        terme = _nettoyer_terme(m.group("terme"))
+        if not _terme_exploitable(terme, ligne):
+            continue
+        if re.search(r"[.!?;:,]$", terme):
+            continue
+        termes_seuls.append(terme)
 
     for m in RE_NOTION.finditer(texte):
         n = _nettoyer_capture(m.group(1))
@@ -305,6 +341,7 @@ def analyser(texte, auteurs_supplementaires=(), auteurs_defaut=None):
     return {
         "notions": _dedupe(notions)[:MAX_PAR_CATEGORIE],
         "definitions": _dedupe(definitions)[:MAX_PAR_CATEGORIE],
+        "termes": _dedupe(termes_seuls)[:MAX_PAR_CATEGORIE],
         "theories": _dedupe(theories)[:MAX_PAR_CATEGORIE],
         "auteurs": _dedupe(auteurs)[:MAX_PAR_CATEGORIE],
         "courants": _dedupe(courants)[:MAX_PAR_CATEGORIE],

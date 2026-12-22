@@ -330,7 +330,8 @@ def main(page: ft.Page):
                      "auteurs": cases_extraction["auteurs"].value,
                      "courants": cases_extraction["courants"].value}
             premier = os.path.basename(docs["chemins"][0])
-            res = extraction.analyser_en_sections(texte, premier, cases)
+            res = extraction.analyser_en_sections(texte, premier, cases,
+                                                  progression)
             champs = {"titre": f_titre.value, "sous_titre": f_sous_titre.value,
                       "numero": f_numero.value, "ue": f_ue.value,
                       "premier_document": docs["chemins"][0]}

@@ -67,14 +67,19 @@ def _phrase(extrait, limite=220) -> str:
     return out
 
 
-def completer(data: dict, progression=None, avec_sources=False):
+def completer(data: dict, progression=None, avec_sources=False,
+              densite_min=None):
     """Remplit les cases vides des tableaux de la fiche.
 
     D'abord l'Encyclo (définition apprise), ensuite Wikipédia.
     Retourne (nombre_complétées, liste_des_introuvables), ou avec
-    avec_sources=True un triplet aussi avec {"encyclo": n, "wikipedia": n}.
+    avec_sources=True un triplet aussi avec {"encyclo": n, "wikipedia": n,
+    "reseau": n}.
     data est modifié en place ; les définitions complétées sont aussi
     injectées dans le glossaire (mémoire).
+
+    `densite_min` : si fourni, s'arrête quand la fiche atteint cette
+    densité en caractères (utilisé pour viser ~1,5 feuille).
     """
     import wikipedia_suggestions as ws
 
@@ -109,6 +114,13 @@ def completer(data: dict, progression=None, avec_sources=False):
 
     ue = data.get("ue", "Général")
     for k, (s, i, j, terme) in enumerate(cibles, 1):
+        if densite_min is not None:
+            try:
+                import memoire
+                if memoire.densite_fiche(data) >= densite_min:
+                    break
+            except Exception:
+                pass
         if progression:
             progression(f"Complétion {k}/{total} : {terme}…")
         # dates « William James (1842-1910) » et majuscule initiale

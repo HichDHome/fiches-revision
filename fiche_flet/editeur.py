@@ -276,6 +276,47 @@ class EditeurSections:
                 l.append("")
 
         zone_lignes = ft.Column(spacing=6)
+        selection = set()
+        lbl_selection = ft.Text("", size=11, color=theme.MUTED)
+
+        def maj_selection():
+            lbl_selection.value = (
+                f"{len(selection)} ligne(s) sélectionnée(s)"
+                if selection else "")
+            btn_suppr_sel.disabled = not selection
+
+        def basculer(i, e):
+            if e.control.value:
+                selection.add(i)
+            else:
+                selection.discard(i)
+            maj_selection()
+
+        def tout_selectionner(_=None):
+            if selection and len(selection) == len(sec["lignes"]):
+                selection.clear()
+            else:
+                selection.update(range(len(sec["lignes"])))
+            reconstruire()
+
+        def supprimer_selection(_=None):
+            if not selection:
+                return
+            for i in sorted(selection, reverse=True):
+                if 0 <= i < len(sec["lignes"]):
+                    del sec["lignes"][i]
+            selection.clear()
+            self.on_structure()
+            self.rebuild()
+
+        btn_suppr_sel = ft.TextButton(
+            "Supprimer la sélection", icon=ft.Icons.DELETE_OUTLINED,
+            on_click=supprimer_selection)
+        barre_selection = ft.Row([
+            ft.TextButton("Tout sélectionner / rien",
+                          on_click=tout_selectionner),
+            btn_suppr_sel, lbl_selection,
+        ], spacing=4, wrap=True, run_spacing=4)
 
         def maj_colonnes(e=None):
             cols = [c.strip() for c in f_colonnes.value.split(" | ")]
@@ -289,7 +330,9 @@ class EditeurSections:
         def reconstruire():
             zone_lignes.controls = []
             for i, l in enumerate(sec["lignes"]):
-                cellules = [
+                cellules = [ft.Checkbox(
+                    value=i in selection,
+                    on_change=lambda e, i=i: basculer(i, e))] + [
                     ft.TextField(
                         value=l[j] if j < len(l) else "",
                         label=sec["colonnes"][j], expand=True,
@@ -327,13 +370,14 @@ class EditeurSections:
             zone_lignes.controls.append(ft.TextButton(
                 "＋ Ajouter une ligne",
                 on_click=lambda e: self._ajouter_ligne(sec)))
+            maj_selection()
 
         f_colonnes = ft.TextField(
             value=" | ".join(sec["colonnes"]),
             label="Colonnes (séparées par |)", expand=True,
             on_change=maj_colonnes)
         reconstruire()
-        return ft.Column([f_colonnes, zone_lignes], spacing=8)
+        return ft.Column([f_colonnes, barre_selection, zone_lignes], spacing=8)
 
     def _ajouter_ligne(self, sec):
         sec["lignes"].append([""] * len(sec["colonnes"]))
