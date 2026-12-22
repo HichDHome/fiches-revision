@@ -660,6 +660,17 @@ def main(page: ft.Page):
         threading.Thread(target=generer_travail, args=(sortie,),
                          daemon=True).start()
 
+    def mettre_en_page(_=None):
+        """Applique le preset A4 paysage / 2 A5 et régénère le DOCX."""
+        if not (etat["data"].get("recto") or etat["data"].get("verso")):
+            statut("Rien à mettre en page : ouvre ou extrais d’abord une fiche.",
+                   erreur=True)
+            return
+        from generateur_docx import MISE_EN_PAGE_DEFAUT
+        etat["data"]["mise_en_page"] = dict(MISE_EN_PAGE_DEFAUT)
+        statut("Mise en page : A4 paysage · 2 A5 · tableaux non coupés.")
+        generer()
+
     # --------------------------------------------- éditeur de sections
     from . import editeur
     ed = editeur.EditeurSections(
@@ -847,8 +858,17 @@ def main(page: ft.Page):
                              col={"xs": 10, "md": 5, "lg": 4}),
                 ft.Container(content=ft.ResponsiveRow([
                     ft.Container(content=ft.Column([
-                        ft.Text("Aperçu (rendu Word, en temps réel)", size=12,
-                                color=theme.MUTED),
+                        ft.Row([
+                            ft.Text("Aperçu (rendu Word, en temps réel)",
+                                    size=12, color=theme.MUTED, expand=True),
+                            ft.OutlinedButton(
+                                "Enregistrer", icon=ft.Icons.SAVE,
+                                on_click=lambda e: enregistrer()),
+                            ft.FilledTonalButton(
+                                "Mettre en page", icon=ft.Icons.AUTO_AWESOME,
+                                on_click=mettre_en_page),
+                        ], spacing=8, wrap=True,
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
                         feuille,
                     ], spacing=8, expand=True),
                         col={"xs": 10, "lg": 8}, expand=True),

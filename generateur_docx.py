@@ -7,10 +7,10 @@ Usage :
     python generateur_docx.py ma_fiche.json -o ma_fiche.docx --police 7.5
 
 Principe :
-    - 1 page Word = 1 face de fiche (page 1 = recto, page 2 = verso)
-    - pages A5 portrait (14,8 x 21 cm)
-    - impression Word : "2 pages par feuille" sur A4 + "recto verso"
-      (ou impression directe sur papier A5)
+    - 1 page Word A4 paysage = 2 faces A5 côte à côte (recto | verso) ;
+    - le preset « Mise en page » limite au mieux le contenu à 2 faces A5,
+      fige les tableaux et empêche la coupure de leurs lignes ;
+    - impression Word : A4 paysage, 2 pages A5 par feuille.
 """
 
 import argparse
@@ -62,6 +62,14 @@ A5_W, A5_H = Cm(14.8), Cm(21.0)
 A4L_W, A4L_H = Cm(29.7), Cm(21.0)   # A4 paysage : 2 colonnes A5
 FS = 7.5  # taille de base, ajustée par generate()
 MARGIN = Cm(1.0)
+STRICT_LAYOUT = False
+DENSITE_MAX_2_A5 = 6000  # calibration approximative pour 2 faces A5
+MISE_EN_PAGE_DEFAUT = {
+    "format": "A4_paysage_2_A5",
+    "max_pages_a5": 2,
+    "lignes_tableau_non_scindees": True,
+    "alignement_strict": True,
+}
 
 
 # ----------------------------------------------------------------------------
@@ -109,6 +117,24 @@ def set_cell_margins(table, top=22, bottom=22, left=55, right=55):
     tblPr.append(m)
 
 
+def fixer_table(table):
+    """Applique le preset : largeur fixe, alignement et lignes non coupées."""
+    if not STRICT_LAYOUT:
+        return
+    table.autofit = False
+    table.alignment = WD_TABLE_ALIGNMENT.LEFT
+    tblPr = table._tbl.tblPr
+    layout = tblPr.find(qn("w:tblLayout"))
+    if layout is None:
+        layout = OxmlElement("w:tblLayout")
+        tblPr.append(layout)
+    layout.set(qn("w:type"), "fixed")
+    for row in table.rows:
+        trPr = row._tr.get_or_add_trPr()
+        if trPr.find(qn("w:cantSplit")) is None:
+            trPr.append(OxmlElement("w:cantSplit"))
+
+
 def para(cell_or_doc, text, size, bold=False, color=None, align=None,
          space_after=2, italic=False, first=False):
     if hasattr(cell_or_doc, "paragraphs"):
@@ -128,6 +154,8 @@ def para(cell_or_doc, text, size, bold=False, color=None, align=None,
         run.font.color.rgb = RGBColor.from_string(color)
     if align:
         p.alignment = align
+    elif STRICT_LAYOUT:
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
     pf = p.paragraph_format
     pf.space_before = Pt(0)
     pf.space_after = Pt(space_after)
@@ -161,6 +189,7 @@ def meta_block(doc, meta, width_cm):
         for c in (ck, cv):
             cell_borders(c, sz=2)
     set_cell_margins(t)
+    fixer_table(t)
     spacer(doc, 2.5)
 
 
@@ -177,6 +206,7 @@ def section_header(doc, num, titre, sous_titre, width_cm, couleur):
         para(c2, sous_titre, FS - 1, color=BAND_SUB, italic=True,
              align=WD_ALIGN_PARAGRAPH.RIGHT, first=True)
     set_cell_margins(t)
+    fixer_table(t)
     spacer(doc, 1.5)
 
 
@@ -246,6 +276,7 @@ def build_section(doc, sec, width_cm, base_fs):
                      color=TEXTE)
                 cell_borders(cell, sz=4)
         set_cell_margins(t, top=10, bottom=10, left=45, right=45)
+        fixer_table(t)
         if sec.get("note"):
             p = para(doc, sec["note"], base_fs - 0.5, italic=True,
                      color=GRIS_ITAL, space_after=1)
@@ -278,7 +309,10 @@ def _memoire():
 
 
 def generate(data, out_path, base_fs=None):
-    global FS
+    global FS, STRICT_LAYOUT
+    preset = data.get("mise_en_page") or {}
+    STRICT_LAYOUT = bool(preset.get("alignement_strict")
+                         or preset.get("lignes_tableau_non_scindees"))
     # --- apprentissage : suggestion de police d'après les fiches passées ---
     if base_fs is None:
         mem = _memoire()
@@ -288,6 +322,19 @@ def generate(data, out_path, base_fs=None):
             print(f"Mémoire : police suggérée {sug} (fiches similaires)")
         else:
             print("Police par défaut : 6.5 (pas encore d'historique)")
+    if preset.get("max_pages_a5") == 2:
+        try:
+            mem = _memoire()
+            densite = mem.densite_fiche(data) if mem else 0
+            if densite > DENSITE_MAX_2_A5:
+                base_fs = max(5.5, base_fs * DENSITE_MAX_2_A5 / densite)
+                print(f"⚠ Contenu dense pour 2 A5 : police réduite à "
+                      f"{base_fs:.1f}.")
+                if densite > DENSITE_MAX_2_A5 * 1.25:
+                    print("⚠ Le contenu peut encore déborder : raccourcis "
+                          "le texte si nécessaire.")
+        except Exception:
+            pass
     FS = base_fs
     doc = Document()
 

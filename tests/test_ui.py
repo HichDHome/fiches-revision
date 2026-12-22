@@ -44,7 +44,8 @@ def parcourt(c, trouve):
         content = getattr(c, "content", None)
         if not txt and isinstance(content, str):
             txt = content
-        if txt and "Scanner" in str(txt):
+        if txt and any(k in str(txt) for k in
+                       ("Scanner", "Enregistrer", "Mettre en page")):
             trouve.append(str(txt))
         parcourt(content, trouve)
         for sub in getattr(c, "controls", None) or []:
@@ -59,4 +60,7 @@ parcourt(page.controls, trouve)
 print("BOUTONS SCAN:", trouve)
 assert any("Scanner avec Wikipédia" in t for t in trouve), "bouton fiche absent"
 assert any("Scanner mes fiches" in t for t in trouve), "bouton encyclo absent"
+assert any("Mettre en page" in t for t in trouve), "bouton mise en page absent"
+assert sum("Enregistrer" in t for t in trouve) >= 2, \
+    "bouton Enregistrer au-dessus de l’aperçu absent"
 print("UI OK")
