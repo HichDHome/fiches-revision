@@ -129,10 +129,11 @@ def construire(page, get_ue, notifier, sur_changement=None):
             m = memoire.charger()
         except Exception:
             m = {"glossaire": {}, "auteurs": {}, "journal": []}
-        entrees = sorted(m["glossaire"].values(),
-                         key=lambda e: -e.get("occurrences", 1))
+        entrees = sorted(m["glossaire"].items(),
+                         key=lambda kv: -kv[1].get("occurrences", 1))
         stats_fiches = len(m.get("journal", []))
-        confirms = sum(1 for e in entrees if e.get("occurrences", 1) > 1)
+        confirms = sum(1 for e in m["glossaire"].values()
+                       if e.get("occurrences", 1) > 1)
         return entrees, stats_fiches, confirms, len(m.get("auteurs", {}))
 
     def maj_stats(entrees, fiches, confirms, auteurs):
@@ -146,24 +147,143 @@ def construire(page, get_ue, notifier, sur_changement=None):
             pastille(fiches, "fiches"), pastille(len(entrees), "termes"),
             pastille(confirms, "confirmés"), pastille(auteurs, "auteurs")]
 
+    # -------------------------------------------------- gestion du glossaire
+    selection = {}       # cle -> type d'entrée (sélection en cours)
+    courantes = {}       # cle -> type des entrées affichées (filtre)
+
+    def _ues():
+        try:
+            import parametres
+            return list(parametres.ues())
+        except Exception:
+            return ["Général"]
+
+    def _apres_modification():
+        rafraichir_glossaire()
+        if sur_changement:
+            sur_changement()
+
+    def _basculer(cle, type_r, e):
+        if e.control.value:
+            selection[cle] = type_r
+        else:
+            selection.pop(cle, None)
+        maj_barre_gestion()
+
+    def _supprimer(cles, dlg=None):
+        import memoire
+        if dlg is not None:
+            page.pop_dialog()
+        supprimes = 0
+        for cle, type_r in cles.items():
+            if memoire.supprimer_entree(cle, type_r):
+                supprimes += 1
+        for cle in cles:
+            selection.pop(cle, None)
+        notifier(f"{supprimes} entrée(s) supprimée(s) du glossaire.")
+        _apres_modification()
+
+    def confirmer_suppression(cles):
+        if not cles:
+            return
+        dlg = ft.AlertDialog(
+            modal=True,
+            title=ft.Text(f"Supprimer {len(cles)} entrée(s) ?"),
+            content=ft.Text("Cette action est définitive."),
+            actions=[ft.TextButton(
+                "Annuler", on_click=lambda e: page.pop_dialog()),
+                ft.FilledButton("Supprimer",
+                                on_click=lambda e: _supprimer(cles, dlg))])
+        page.show_dialog(dlg)
+
+    def _enregistrer_modif(cle, f_terme, f_def, f_ue):
+        import memoire
+        page.pop_dialog()
+        if memoire.modifier_entree(cle, terme=f_terme.value,
+                                   definition=f_def.value, ue=f_ue.value):
+            notifier("Entrée corrigée.")
+            selection.pop(cle, None)
+            _apres_modification()
+        else:
+            notifier("Entrée introuvable.", erreur=True)
+
+    def modifier_entree(cle, entree):
+        f_terme = ft.TextField(value=entree.get("terme", ""),
+                               label="Terme", expand=True)
+        f_def = ft.TextField(value=entree.get("definition", ""),
+                             label="Définition", multiline=True,
+                             min_lines=3, expand=True)
+        f_ue = ft.Dropdown(value=entree.get("ue", "Général"),
+                           options=[ft.dropdown.Option(u) for u in _ues()],
+                           expand=True)
+        dlg = ft.AlertDialog(
+            modal=True, title=ft.Text("Modifier l'entrée"),
+            content=ft.Column([f_terme, f_def, f_ue], spacing=10,
+                              width=520, height=340,
+                              scroll=ft.ScrollMode.AUTO),
+            actions=[ft.TextButton(
+                "Annuler", on_click=lambda e: page.pop_dialog()),
+                ft.FilledButton(
+                    "Enregistrer",
+                    on_click=lambda e: _enregistrer_modif(
+                        cle, f_terme, f_def, f_ue))])
+        page.show_dialog(dlg)
+
+    def nettoyer_vides():
+        """Supprime les entrées sans définition exploitable."""
+        import memoire
+        m = memoire.charger()
+        vides = {cle: e.get("type", "definition")
+                 for cle, e in m["glossaire"].items()
+                 if len((e.get("definition") or "").strip()) < 30}
+        if not vides:
+            notifier("Aucune entrée vide à nettoyer.")
+            return
+        confirmer_suppression(vides)
+
+    def basculer_tout(_=None):
+        if courantes and all(cle in selection for cle in courantes):
+            selection.clear()
+        else:
+            selection.update(courantes)
+        rafraichir_glossaire()
+
+    def maj_barre_gestion():
+        n = len(selection)
+        lbl_selection.value = f"{n} entrée(s) sélectionnée(s)" if n else ""
+        btn_supprimer.disabled = n == 0
+
     def maj_liste_glossaire():
         entrees, fiches, confirms, auteurs = donnees_glossaire()
         maj_stats(entrees, fiches, confirms, auteurs)
         filtre = (f_filtre.value or "").strip().lower()
         cartes = []
-        for e in entrees:
+        courantes.clear()
+        for cle, e in entrees:
             terme = e.get("terme", "")
             definition = e.get("definition", "")
             if filtre and filtre not in terme.lower() \
                     and filtre not in definition.lower():
                 continue
+            type_r = e.get("type", "definition")
+            courantes[cle] = type_r
+            if cle in selection:
+                selection[cle] = type_r
             occ = e.get("occurrences", 1)
             ue = e.get("ue", "")
             cartes.append(ft.Container(
                 content=ft.Column([
                     ft.Row([
+                        ft.Checkbox(
+                            value=cle in selection,
+                            on_change=lambda e, c=cle, t=type_r:
+                            _basculer(c, t, e)),
                         ft.Text(terme, size=13, weight=ft.FontWeight.BOLD,
                                 expand=True),
+                        ft.TextButton(
+                            "Modifier",
+                            on_click=lambda e, c=cle, en=e:
+                            modifier_entree(c, en)),
                         ft.Container(
                             content=ft.Text(f"×{occ}", size=10,
                                             color=theme.hexc(theme.TEAL),
@@ -180,6 +300,19 @@ def construire(page, get_ue, notifier, sur_changement=None):
         liste_glossaire.controls = cartes or [ft.Text(
             "Aucune entrée. Génére des fiches ou complète depuis Wikipédia.",
             size=12, color=theme.GRIS_TEXTE)]
+        maj_barre_gestion()
+
+    lbl_selection = ft.Text("", size=11, color=theme.GRIS_TEXTE)
+    btn_supprimer = ft.TextButton(
+        "Supprimer la sélection", icon=ft.Icons.DELETE_OUTLINED,
+        on_click=lambda e: confirmer_suppression(dict(selection)))
+    btn_nettoyer = ft.TextButton(
+        "Nettoyer les entrées vides", icon=ft.Icons.CLEANING_SERVICES,
+        on_click=lambda e: nettoyer_vides())
+    barre_gestion = ft.Row([
+        ft.TextButton("Tout sélectionner / rien", on_click=basculer_tout),
+        btn_supprimer, btn_nettoyer, lbl_selection,
+    ], spacing=4, wrap=True, run_spacing=4)
 
     def rafraichir_glossaire():
         maj_liste_glossaire()
@@ -196,6 +329,7 @@ def construire(page, get_ue, notifier, sur_changement=None):
             ]),
             stats,
             f_filtre,
+            barre_gestion,
             ft.Divider(),
             liste_glossaire,
         ], spacing=10, expand=True),

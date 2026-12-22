@@ -68,12 +68,12 @@ def corps_liste(sec: dict, couleur: str) -> ft.Control:
     items = []
     for it in sec.get("items", []):
         if isinstance(it, dict):
+            terme = it.get("terme", "")
+            detail = it.get("detail", "")
+            texte = terme + (f" : {detail}" if detail.strip() else "")
             ligne = ft.Row(spacing=6, expand=True,
                            controls=[_cercle(couleur),
-                                     _texte_riche(
-                                         f"{it.get('terme', '')} : "
-                                         f"{it.get('detail', '')}",
-                                         gras=it.get("terme"))])
+                                     _texte_riche(texte, gras=terme)])
         else:
             ligne = ft.Row(spacing=6, expand=True,
                            controls=[_cercle(couleur),

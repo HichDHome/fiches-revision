@@ -411,6 +411,33 @@ def definir_ue(cle, ue, type_entree="definition"):
     return False
 
 
+def modifier_entree(cle, terme=None, definition=None, ue=None):
+    """Modifie manuellement une entrée du glossaire (nettoyage).
+
+    Permet de corriger le terme (la clé suit le renommage), la définition
+    et l'UE. Retourne True si l'entrée existe, False sinon.
+    """
+    m = charger()
+    cle = (cle or "").strip().lower()
+    if cle not in m["glossaire"]:
+        return False
+    e = m["glossaire"][cle]
+    if terme is not None and terme.strip():
+        nouveau = terme.strip()
+        if nouveau.lower() != cle:
+            del m["glossaire"][cle]
+            e["terme"] = nouveau
+            m["glossaire"][nouveau.lower()] = e
+    if definition is not None:
+        e["definition"] = definition.strip()
+    if ue is not None and ue.strip():
+        e["ue"] = ue.strip()
+    e["maj"] = date.today().isoformat()
+    e["source"] = "manuel"
+    sauvegarder(m)
+    return True
+
+
 def supprimer_entree(cle, type_entree="definition"):
     """Supprime une entrée de la mémoire (contrôle qualité)."""
     m = charger()

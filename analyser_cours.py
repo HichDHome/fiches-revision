@@ -71,6 +71,19 @@ RE_TERME_CREUX = re.compile(
     r"^(?:individus?|patients?|participants?|sujets?|exemples?|objectifs?|"
     r"cas|gens|personnes|remarques?|notes?|questions?|reponses?|réponses?)"
     r"\s*(?:n[o°]?\s*)?\d*\s*$", re.IGNORECASE)
+# URLs, pièces jointes et références : jamais des termes de cours
+RE_URL = re.compile(
+    r"https?://|www\.|\.(?:jpe?g|png|gif|pdf|docx?|mp4?)", re.IGNORECASE)
+# légendes de figures et mentions de source
+RE_LEGENDE = re.compile(
+    r"^(?:adapt[ée]?\s+de|source|d[èe]apr[èe]s|image|figure|sch[ée]ma|"
+    r"tableau|graphique|photo)\b", re.IGNORECASE)
+# titres de sections de cours, pas des notions ni des définitions
+RE_TITRE_SECTION = re.compile(
+    r"^(?:introduction|conclusion|bibliographie|references|références|plan|"
+    r"sommaire|objectifs?|pr[ée]requis|introduction g[ée]n[ée]rale|"
+    r"conclusion g[ée]n[ée]rale|en recherche|[aà] retenir|"
+    r"points? cl[ée]s?|points? importants?)$", re.IGNORECASE)
 # n° de CM / séance / chapitre (texte ou nom de fichier)
 RE_NUM_CM = re.compile(
     r"\b(?:cm|cours|s[ée]ance|chapitre|chap)\s*(?:n[o°]?\s*)?(\d{1,2})"
@@ -199,6 +212,27 @@ def _nettoyer_capture(s):
     return mots[0][0].upper() + mots[0][1:] + (
         " " + " ".join(mots[1:]) if len(mots) > 1 else "")
 
+
+def _nettoyer_terme(t):
+    """Nettoie un terme extrait d'un PDF : espaces doubles, deux-points
+    finaux et mots coupés en fin de ligne (« Neurotransmetteur s »)."""
+    t = re.sub(r"\s+", " ", (t or "").strip().strip(" :;"))
+    t = re.sub(r"\s+([a-zà-ÿ])$", r"\1", t)
+    return t
+
+
+def _terme_exploitable(terme, ligne=""):
+    """Filtre les faux termes : URLs, légendes, titres de sections."""
+    if not terme or len(terme) < 2 or len(terme) > 60:
+        return False
+    if RE_URL.search(ligne or terme):
+        return False
+    if RE_LEGENDE.match(terme) or RE_TITRE_SECTION.match(terme):
+        return False
+    if RE_TITRE_CM.match(terme) or RE_TERME_CREUX.match(terme):
+        return False
+    return True
+
 MAX_PAR_CATEGORIE = 40
 
 
@@ -230,28 +264,31 @@ def analyser(texte, auteurs_supplementaires=(), auteurs_defaut=None):
         if not m:
             m2 = RE_DEFINITION_EST.match(ligne.strip())
             if m2:
-                terme = m2.group("terme").strip()
+                terme = _nettoyer_terme(m2.group("terme"))
                 terme = terme[0].upper() + terme[1:]
                 d = re.sub(r"\s+", " ", m2.group("def").strip())
-                if 2 <= len(terme) <= 60 and len(d) >= 15:
+                if len(d) >= 15 and _terme_exploitable(terme, ligne):
                     definitions.append((terme, d))
             continue
-        terme = m.group("terme").strip()
+        terme = _nettoyer_terme(m.group("terme"))
         d = re.sub(r"\s+", " ", m.group("def").strip())
-        # filtre les faux positifs (titre de page, ligne de tableau)
-        if (2 <= len(terme) <= 60 and len(d) >= 15
-                and not RE_TITRE_CM.match(terme)
-                and not RE_TERME_CREUX.match(terme)):
+        # filtre les faux positifs (titre de page, ligne de tableau,
+        # URL, légende, titre de section)
+        if len(d) >= 15 and _terme_exploitable(terme, ligne):
             definitions.append((terme, d))
 
     for m in RE_NOTION.finditer(texte):
         n = _nettoyer_capture(m.group(1))
         if n:
-            notions.append(n)
+            n = _nettoyer_terme(re.split(r"\s+UE\s+", n)[0])
+            if _terme_exploitable(n):
+                notions.append(n)
     for m in RE_THEORIE.finditer(texte):
         t = _nettoyer_capture(m.group(1))
         if t:
-            theories.append(t)
+            t = _nettoyer_terme(re.split(r"\s+UE\s+", t)[0])
+            if _terme_exploitable(t):
+                theories.append(t)
 
     auteurs = []
     for nom in list(auteurs_defaut if auteurs_defaut is not None
