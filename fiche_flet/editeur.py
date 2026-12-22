@@ -3,6 +3,12 @@
 Éditeur de sections dans l'interface Flet : recto/verso, types
 (liste / table / texte / attention), réordonnancement, suppression.
 
+Chaque catégorie (section) est éditable : titre (la tuile et l'aperçu
+suivent la frappe), sous-titre, type, face, numéro, et **couleur du
+bandeau** (pastilles de la palette ou code hexadécimal libre ; « Auto »
+rend la couleur au code du numéro du modèle Word). La clé `couleur`
+du JSON est respectée par l'aperçu Flet et par le .docx.
+
 Principe :
   - l'éditeur possède la liste dans `data` (même modèle que le .docx) ;
   - l'édition d'un champ met à jour `data` et déclenche `on_contenu`
@@ -16,6 +22,15 @@ import flet as ft
 from . import theme
 
 TYPES = ["liste", "table", "texte", "attention"]
+
+# Palette de bandeaux proposée dans l'éditeur (codes du modèle Word).
+# « Auto » = couleur déduite du numéro de section (generateur_docx).
+PALETTE_SECTIONS = [
+    ("Auto", None),
+    ("Brun", "7B4A21"), ("Rouge", "C01E2D"), ("Vert", "2E7D32"),
+    ("Bleu", "1F6FCB"), ("Violet", "711CA8"), ("Orange", "E86A17"),
+    ("Gris", "6E6E6E"), ("Bleu nuit", "1F3A5F"),
+]
 
 
 # ------------------------------------------------------- conversions texte
@@ -105,6 +120,7 @@ class EditeurSections:
         numero = sec.get("numero")
         couleur = theme.hexc(theme.couleur_section(sec))
         titre = sec.get("titre") or "(sans titre)"
+        lbl_titre_tuile = ft.Text(titre, size=13)
 
         def maj_contenu(_=None):
             self.on_contenu()
@@ -113,9 +129,15 @@ class EditeurSections:
             self.on_structure()
             self.rebuild()
 
+        def maj_titre(e):
+            # le titre de la tuile suit la frappe, l'aperçu aussi
+            sec["titre"] = e.control.value
+            lbl_titre_tuile.value = e.control.value or "(sans titre)"
+            self.on_contenu()
+
         f_titre = ft.TextField(value=titre if sec.get("titre") else "",
-                               label="Titre de la section", expand=True,
-                               on_change=self._champ(sec, "titre", maj_contenu))
+                               label="Titre de la catégorie", expand=True,
+                               on_change=maj_titre)
         f_sous = ft.TextField(value=sec.get("sous_titre", ""),
                               label="Sous-titre", expand=True,
                               on_change=self._champ(sec, "sous_titre",
@@ -135,6 +157,34 @@ class EditeurSections:
             width=100,
             on_select=lambda e: self._changer_numero(sec, e.control.value))
 
+        # couleur du bandeau : pastilles de la palette + code hexadécimal
+        courant = (sec.get("couleur") or "").lstrip("#").upper()
+        pastilles = []
+        for nom, hexval in PALETTE_SECTIONS:
+            actif = (hexval is None and not courant) or \
+                (hexval is not None and courant == hexval)
+            pastilles.append(ft.Container(
+                content=ft.IconButton(
+                    icon=(ft.Icons.AUTO_AWESOME if hexval is None
+                          else ft.Icons.LENS),
+                    icon_color=(theme.hexc(theme.GRIS_TEXTE) if hexval is None
+                                else theme.hexc(hexval)),
+                    icon_size=20,
+                    tooltip=nom + (" (couleur du n°)" if hexval is None
+                                   else ""),
+                    on_click=lambda e, h=hexval:
+                    self._changer_couleur(sec, h)),
+                border=theme.bordure(2, theme.BLEU) if actif else None,
+                border_radius=6, padding=2))
+        f_hex = ft.TextField(
+            value=theme.couleur_section(sec), label="Hex", width=110,
+            hint_text="ex. 7B4A21",
+            on_change=self._champ_hex(sec))
+        rangee_couleur = ft.Row(
+            [ft.Text("Couleur du bandeau", size=12,
+                     color=theme.GRIS_TEXTE)] + pastilles + [f_hex],
+            spacing=4, wrap=True, run_spacing=4)
+
         corps = self._editeur_contenu(sec)
         actions = ft.Row([
             ft.IconButton(icon=ft.Icons.ARROW_UPWARD, tooltip="Monter",
@@ -149,6 +199,7 @@ class EditeurSections:
         contenu = ft.Column([
             ft.Row([f_titre, f_sous], spacing=8),
             ft.Row([f_type, f_face, f_num], spacing=8),
+            rangee_couleur,
             ft.Divider(height=1),
             corps,
             actions,
@@ -162,7 +213,7 @@ class EditeurSections:
                                                  size=12),
                                  bgcolor=couleur, border_radius=6,
                                  padding=ft.Padding(8, 2, 8, 2)),
-                    ft.Text(titre, size=13),
+                    lbl_titre_tuile,
                 ], spacing=8),
                 subtitle=ft.Text(f"{sec.get('type', 'texte')} · "
                                  f"{sec.get('face', 'recto')}", size=11,
@@ -332,6 +383,27 @@ class EditeurSections:
         def handler(e):
             sec[cle] = e.control.value
             callback()
+        return handler
+
+    def _changer_couleur(self, sec, hexval):
+        """Couleur du bandeau de la catégorie (None = auto par n°)."""
+        if hexval:
+            sec["couleur"] = hexval.lstrip("#").upper()
+        else:
+            sec.pop("couleur", None)
+        self.on_structure()
+        self.rebuild()
+
+    def _champ_hex(self, sec):
+        """Saisie libre du code couleur (6 chiffres hexadécimaux)."""
+        import re
+
+        def handler(e):
+            v = (e.control.value or "").strip().lstrip("#")
+            if not re.fullmatch(r"[0-9A-Fa-f]{6}", v):
+                return          # frappe en cours : on n'applique pas
+            sec["couleur"] = v.upper()
+            self.on_contenu()   # l'aperçu (et le .docx) suit
         return handler
 
     def _editeur_contenu(self, sec: dict) -> ft.Control:
