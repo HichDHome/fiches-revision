@@ -362,11 +362,17 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
                 barre_scan.visible = False
                 page.update()
 
+    def lancer_qcm(_=None):
+        import memoire
+        from . import qcm
+        qcm.ouvrir_qcm(page, memoire.charger().get("glossaire", {}), notifier)
+
     carte_glossaire = ft.Container(
         content=ft.Column([
             ft.Row([
                 ft.Text("Glossaire appris (Encyclo)", size=15,
                         weight=ft.FontWeight.BOLD, expand=True),
+                ft.FilledTonalButton("Réviser (QCM)", on_click=lancer_qcm),
                 ft.IconButton(icon=ft.Icons.REFRESH,
                               tooltip="Actualiser",
                               on_click=lambda e: rafraichir_glossaire()),
