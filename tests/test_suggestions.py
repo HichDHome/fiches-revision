@@ -20,17 +20,18 @@ def faux_get_json(url):
     if "w/api.php" in url:
         return {"query": {"search": [
             {"title": "Article proche",
-             "snippet": "Du <span class=\"searchmatch\">texte</span> pertinent"},
-            {"title": "Autre article", "snippet": "Autre <b>extrait</b>"},
+             "snippet": "Du <span class=\"searchmatch\">texte</span> de psychologie pertinent"},
+            {"title": "Autre article", "snippet": "Autre <b>extrait</b> de psychologie"},
         ]}}
-    return {"title": "Article proche", "extract": "Extrait de l'article."}
+    return {"title": "Article proche", "extract": "Extrait psychologie de l'article."}
 
 
 ws._get_json = faux_get_json
 sugg = ws.rechercher_articles("TermeInconnu")
-assert sugg == [("Article proche", "Du texte pertinent"),
-                ("Autre article", "Autre extrait")], sugg
-assert ws.resume("Article proche") == ("Article proche", "Extrait de l'article.")
+assert sugg == [("Article proche", "Du texte de psychologie pertinent"),
+                ("Autre article", "Autre extrait de psychologie")], sugg
+assert ws.resume("Article proche") == (
+    "Article proche", "Extrait psychologie de l'article.")
 print("OK parsing recherche + résumé Wikipédia")
 
 # extraction du titre depuis différents liens

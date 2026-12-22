@@ -14,12 +14,9 @@ Chaîne :
     3. Injecte via memoire.injecter_ressource (dédoublonnage + refresh skin).
 """
 
-import json
 import re
 import sys
 import unicodedata
-import urllib.parse
-import urllib.request
 
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -32,16 +29,9 @@ def _sans_accents(s):
 
 
 def resume_wikipedia(titre):
-    """Retourne (titre_canonique, extrait) ou lève une exception."""
-    slug = urllib.parse.quote(titre.strip().replace(" ", "_"))
-    url = ("https://fr.wikipedia.org/api/rest_v1/page/summary/" + slug
-           + "?redirect=true")
-    req = urllib.request.Request(url, headers={
-        "User-Agent": "Fiches-RevisionPanel/1.0 (glossaire local, usage personnel)"})
-    with urllib.request.urlopen(req, timeout=10) as r:
-        d = json.load(r)
-    return (d.get("title") or titre,
-            (d.get("extract") or "").strip())
+    """Résumé via le module central, avec filtre de pertinence psychologie."""
+    from wikipedia_suggestions import resume
+    return resume(titre)
 
 
 def detecter_ue(texte, m):

@@ -12,11 +12,43 @@ import html
 import json
 import re
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
 
 _UA = {"User-Agent": "Fiches-RevisionPanel/1.0 (glossaire local, usage personnel)"}
+
+# Indice de discipline pour éviter d'injecter dans une fiche de psychologie
+# un article Wikipédia totalement étranger au sujet. Les racines couvrent
+# aussi les formes fléchies et les accents.
+_MOTS_PSYCHO = (
+    "psycholog", "psychanal", "psychopath", "psychiatr", "psychique",
+    "neuro", "cogniti", "comportement", "behavior", "apprentissage",
+    "conditionnement", "memoire", "perception", "emotion", "personnalite",
+    "developpement", "therapie", "sante mentale", "trouble mental",
+    "clinique", "synapse", "neurone", "neuronal", "neurotransmetteur",
+    "dopamine", "serotonine", "cortical", "cerebral", "cerveau",
+    "hemisphere", "freud", "jung", "adler", "pavlov", "skinner",
+    "watson", "wundt", "piaget", "vygotsky", "bandura", "thorndike",
+    "maslow", "rogers", "beck", "william james", "lacan", "dolto",
+)
+
+
+def _sans_accents(texte):
+    return "".join(c for c in unicodedata.normalize("NFKD", texte.lower())
+                   if not unicodedata.combining(c))
+
+
+def est_lien_psychologie(titre, extrait=""):
+    """True si le titre ou l'extrait renvoie à la psychologie.
+
+    Le filtre est volontairement large (neurosciences, cognition,
+    comportement, psychopathologie et biographies d'auteurs) pour ne pas
+    rejeter les termes valides d'un cours de psychologie.
+    """
+    texte = _sans_accents(f"{titre or ''} {extrait or ''}")
+    return bool(texte.strip()) and any(mot in texte for mot in _MOTS_PSYCHO)
 
 
 def _get_json(url):
@@ -43,11 +75,20 @@ def est_erreur_reseau(exc):
 
 
 def resume(titre):
-    """Retourne (titre_canonique, extrait) ou lève une exception."""
+    """Retourne (titre_canonique, extrait) pour un article de psychologie.
+
+    Lève `ValueError("article hors sujet psychologie")` si le résumé ne
+    présente aucun lien avec la psychologie, afin d'éviter d'injecter une
+    définition étrangère au cours.
+    """
     slug = urllib.parse.quote(titre.strip().replace(" ", "_"))
     d = _get_json("https://fr.wikipedia.org/api/rest_v1/page/summary/"
                   + slug + "?redirect=true")
-    return (d.get("title") or titre, (d.get("extract") or "").strip())
+    titre_canonique = d.get("title") or titre
+    extrait = (d.get("extract") or "").strip()
+    if not est_lien_psychologie(titre_canonique, extrait):
+        raise ValueError("article hors sujet psychologie")
+    return titre_canonique, extrait
 
 
 def analyser_biographie(texte):
@@ -121,13 +162,19 @@ def titre_depuis_lien(texte):
 
 
 def rechercher_articles(terme, limite=5):
-    """Articles Wikipédia les plus pertinents pour un terme introuvable.
+    """Suggestions Wikipédia orientées psychologie pour un terme.
 
-    Retourne [(titre, extrait_court)] ; la liste peut être vide.
+    La requête est enrichie avec « psychologie » et les résultats sont
+    filtrés par ``est_lien_psychologie``. Si aucun article n'est clairement
+    lié, la liste est vide plutôt que de proposer une source hors sujet.
     """
+    terme = (terme or "").strip()
+    requete = terme
+    if terme and "psycholog" not in _sans_accents(terme):
+        requete = f"{terme} psychologie"
     q = urllib.parse.urlencode({
-        "action": "query", "list": "search", "srsearch": terme,
-        "format": "json", "srlimit": limite, "utf8": 1})
+        "action": "query", "list": "search", "srsearch": requete,
+        "format": "json", "srlimit": max(limite * 3, limite), "utf8": 1})
     d = _get_json("https://fr.wikipedia.org/w/api.php?" + q)
     suggestions = []
     for it in (d.get("query", {}).get("search") or []):
@@ -136,5 +183,7 @@ def rechercher_articles(terme, limite=5):
             continue
         # le snippet contient du HTML (<span class="searchmatch">…)
         extrait = html.unescape(re.sub(r"<[^>]+>", "", it.get("snippet") or ""))
-        suggestions.append((titre, " ".join(extrait.split())))
-    return suggestions
+        extrait = " ".join(extrait.split())
+        if est_lien_psychologie(titre, extrait):
+            suggestions.append((titre, extrait))
+    return suggestions[:limite]
