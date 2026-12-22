@@ -26,6 +26,21 @@ except Exception:
 VUE_INITIALE = "fiche"
 
 
+def _journal_extraction(msg: str):
+    """Journal discret des extractions (diagnostic, hors interface)."""
+    try:
+        from datetime import datetime
+        base = os.path.join(
+            os.environ.get("LOCALAPPDATA", os.path.expanduser("~")),
+            "Fiches-Revision")
+        os.makedirs(base, exist_ok=True)
+        with open(os.path.join(base, "journal_extraction.log"), "a",
+                  encoding="utf-8") as f:
+            f.write(f"[{datetime.now():%H:%M:%S}] {msg}\n")
+    except Exception:
+        pass
+
+
 def _ues():
     try:
         return list(parametres.ues())
@@ -144,6 +159,9 @@ def main(page: ft.Page):
     def docs_resultat(e):
         if e.files:
             docs["chemins"] = [f.path for f in e.files]
+            _journal_extraction(
+                "documents choisis : "
+                + ", ".join(docs["chemins"]))
             n = len(docs["chemins"])
             lbl_docs.value = (f"{n} document(s) : "
                               + ", ".join(os.path.basename(f.path)
@@ -156,11 +174,14 @@ def main(page: ft.Page):
 
     def extraire_travail():
         from . import extraction
+        _journal_extraction(
+            f"extraction de {len(docs['chemins'])} document(s)")
         try:
             def progression(msg):
                 lbl_travail.value = msg
                 page.update()
             texte = extraction.extraire_texte(docs["chemins"], progression)
+            _journal_extraction(f"texte extrait : {len(texte)} caractères")
             cases = {k: v.value for k, v in cases_extraction.items()}
             premier = os.path.basename(docs["chemins"][0])
             res = extraction.analyser_en_sections(texte, premier, cases)
@@ -184,11 +205,17 @@ def main(page: ft.Page):
             journal = res["journal"]
             if decouverts:
                 journal += " — détecté : " + ", ".join(decouverts)
+            if len(texte.strip()) < 50:
+                journal = ("Texte extrait quasi vide — le PDF est peut-être "
+                           "scanné, protégé ou illisible. " + journal)
+            _journal_extraction(
+                f"sections créées : {len(res['recto']) + len(res['verso'])}")
             lbl_travail.value = journal
             lbl_travail.visible = True
             barre.visible = False
             rafraichir()
         except Exception as ex:
+            _journal_extraction(f"ERREUR extraction : {ex}")
             lbl_travail.value = f"Erreur d'extraction : {ex}"
             lbl_travail.visible = True
             barre.visible = False
