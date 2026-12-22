@@ -358,6 +358,28 @@ def main(page: ft.Page):
     def fermer_dialogue(dlg):
         page.pop_dialog()
 
+    def scan_toutes_fiches(progression):
+        """Scanne toutes les fiches enregistrées (bouton de l'Encyclo).
+
+        Retourne les stats du scanner ; lève une exception si aucune
+        fiche n'a de source JSON exploitable.
+        """
+        from scanner_wikipedia import scanner_fiches
+        fiches = []
+        for nom, js, _mt in liste_fiches():
+            if not js:
+                continue
+            try:
+                with open(js, encoding="utf-8") as f:
+                    fiches.append((os.path.basename(js), json.load(f)))
+            except Exception:
+                continue
+        if not fiches:
+            raise RuntimeError(
+                "Aucune fiche enregistrée à scanner — génère d'abord "
+                "une fiche avec « Générer le .docx ».")
+        return scanner_fiches(fiches, progression)
+
     def enregistrer(discret=False, _=None):
         """Écrit la fiche dans le dossier des fiches, sans rien demander.
         Le JSON est créé automatiquement derrière le .docx."""
@@ -459,6 +481,40 @@ def main(page: ft.Page):
             return
         threading.Thread(target=completer_wiki_travail, daemon=True).start()
 
+    # ---------------------- scan Wikipédia des définitions/explications
+    # Scanne TOUT le contenu fourni de la fiche et produit de la data
+    # dans l'Encyclo (contrairement à « Compléter », qui ne remplit
+    # que les cases vides). Les fiches ne sont pas modifiées.
+    def scanner_travail():
+        from scanner_wikipedia import scanner_fiches, message_stats
+        try:
+            barre.visible = True
+            lbl_travail.visible = True
+            lbl_travail.value = ("Scan Wikipédia des définitions et "
+                                 "explications…")
+            page.update()
+
+            def progression(msg):
+                lbl_travail.value = msg
+                page.update()
+            nom = os.path.basename(etat["chemin_json"] or "") or \
+                (etat["data"].get("titre") or "fiche")
+            stats = scanner_fiches([(nom, etat["data"])], progression)
+            notifier_changement()   # data produite dans l'Encyclo
+            lbl_travail.value = message_stats(stats)
+        except Exception as ex:
+            lbl_travail.value = f"Erreur de scan : {ex}"
+        finally:
+            barre.visible = False
+            page.update()
+
+    def scanner(_=None):
+        if not (etat["data"].get("recto") or etat["data"].get("verso")):
+            page.show_dialog(ft.SnackBar(ft.Text(
+                "Rien à scanner : la fiche est vide.")))
+            return
+        threading.Thread(target=scanner_travail, daemon=True).start()
+
     boutons = ft.Row([
         ft.FilledButton("Mes fiches", icon=ft.Icons.FOLDER_OPEN,
                         style=theme.STYLE_BOUTON, on_click=ouvrir_mes_fiches),
@@ -470,6 +526,13 @@ def main(page: ft.Page):
                              tooltip="Cases vides : d'abord ton Encyclo, "
                                      "ensuite Wikipédia",
                              on_click=completer_wiki),
+        ft.FilledTonalButton("Scanner avec Wikipédia",
+                             icon=ft.Icons.MANAGE_SEARCH,
+                             style=theme.STYLE_BOUTON,
+                             tooltip="Scanne les définitions et explications "
+                                     "de la fiche et produit de la data "
+                                     "dans l'Encyclo",
+                             on_click=scanner),
         ft.FilledTonalButton("Générer le .docx", icon=ft.Icons.PRINT,
                              style=theme.STYLE_BOUTON, on_click=generer),
     ], spacing=8, wrap=True, run_spacing=8)
@@ -522,7 +585,8 @@ def main(page: ft.Page):
     from . import encyclo as module_encyclo
     vue_encyclo, raf_encyclo = module_encyclo.construire(
         page, get_ue=lambda: f_ue.value, notifier=statut,
-        sur_changement=lambda: notifier_changement())
+        sur_changement=lambda: notifier_changement(),
+        scan_toutes=scan_toutes_fiches)
     raf["encyclo"] = raf_encyclo
     # l'aperçu est présenté comme une feuille de papier posée sur le bureau
     feuille = ft.Container(

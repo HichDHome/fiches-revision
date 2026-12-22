@@ -15,11 +15,13 @@ import flet as ft
 from . import theme
 
 
-def construire(page, get_ue, notifier, sur_changement=None):
+def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
     """Retourne (contrôle de la vue, fonction de rafraîchissement).
 
     sur_changement : appelé après toute modification de la mémoire
     (injection), pour répercuter sur les autres vues.
+    scan_toutes : callback optionnel (progression) -> stats, qui scanne
+    toutes les fiches enregistrées avec Wikipédia pour produire de la data.
     """
     # ---------------------------------------------------------- recherche
     f_recherche = ft.TextField(
@@ -318,6 +320,48 @@ def construire(page, get_ue, notifier, sur_changement=None):
         maj_liste_glossaire()
         page.update()
 
+    # ------------------------------------- scan Wikipédia de toutes les fiches
+    scan_controls = []
+    if scan_toutes:
+        lbl_scan = ft.Text("", size=12, color=theme.GRIS_TEXTE, visible=False,
+                           expand=True)
+        barre_scan = ft.ProgressBar(visible=False)
+        btn_scan = ft.FilledTonalButton(
+            "Scanner mes fiches avec Wikipédia", icon=ft.Icons.MANAGE_SEARCH,
+            style=theme.STYLE_BOUTON,
+            tooltip="Scanne les définitions et explications de toutes tes "
+                    "fiches et produit de la data dans le glossaire",
+            on_click=lambda e: lancer_scan())
+        scan_controls = [btn_scan, barre_scan, lbl_scan]
+
+        def lancer_scan(_=None):
+            btn_scan.disabled = True
+            lbl_scan.visible = True
+            lbl_scan.value = "Scan de toutes tes fiches…"
+            barre_scan.visible = True
+            page.update()
+            threading.Thread(target=scan_travail, daemon=True).start()
+
+        def scan_travail():
+            from scanner_wikipedia import message_stats
+            try:
+                def progression(msg):
+                    lbl_scan.value = msg
+                    page.update()
+                stats = scan_toutes(progression)
+                lbl_scan.value = message_stats(stats)
+                notifier(message_stats(stats))
+                rafraichir_glossaire()
+                if sur_changement:
+                    sur_changement()
+            except Exception as ex:
+                lbl_scan.value = f"Erreur de scan : {ex}"
+                notifier(f"Erreur de scan : {ex}", erreur=True)
+            finally:
+                btn_scan.disabled = False
+                barre_scan.visible = False
+                page.update()
+
     carte_glossaire = ft.Container(
         content=ft.Column([
             ft.Row([
@@ -330,6 +374,7 @@ def construire(page, get_ue, notifier, sur_changement=None):
             stats,
             f_filtre,
             barre_gestion,
+            *scan_controls,
             ft.Divider(),
             liste_glossaire,
         ], spacing=10, expand=True),
