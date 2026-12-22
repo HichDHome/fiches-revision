@@ -21,6 +21,7 @@ import argparse
 import json
 import os
 import sys
+import threading
 from datetime import date
 
 # La base de données vit en dehors du dépôt git et de tout projet lié
@@ -29,6 +30,9 @@ from datetime import date
 DOSSIER_DONNEES = os.path.join(
     os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Fiches-Revision")
 FICHIER_MEMOIRE = os.path.join(DOSSIER_DONNEES, "memoire_fiches.json")
+# Sérialise les lectures-modifications-écritures lorsque plusieurs threads
+# enrichissent le glossaire en parallèle.
+_VERROU_MEMOIRE = threading.Lock()
 # anciens emplacements, pour migration automatique
 _CHEMINS_LEGACY = (
     os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -322,6 +326,25 @@ def injecter_ressource(ue, type_r, terme, definition):
             retour = "nouveau"
     sauvegarder(m)
     return retour, f"{type_r} « {terme} » ({retour}, UE {ue})"
+
+
+def maj_contenu_glossaire(cle, champs):
+    """Ajoute des champs de contenu à une entrée du glossaire existante.
+
+    Sert à l’enrichissement Wikipédia (définition concise, article complet
+    illustré) sans toucher au terme, à la définition, à l’UE ni aux fiches
+    liés. Retourne True si l’entrée existe, False sinon. Le verrou
+    sérialise les mises à jour lorsque plusieurs threads enrichissent le
+    glossaire en parallèle.
+    """
+    with _VERROU_MEMOIRE:
+        m = charger()
+        entree = m.get("glossaire", {}).get(cle)
+        if entree is None:
+            return False
+        entree.update(champs)
+        sauvegarder(m)
+        return True
 
 
 def definir_ue(cle, ue, type_entree="definition"):

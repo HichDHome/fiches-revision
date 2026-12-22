@@ -310,9 +310,14 @@ def filtrer_section(sec, profil=None):
 
 
 def definition_connue(terme, profil=None):
-    """Retourne une définition du lexique/Encyclo si le terme est exact."""
+    """Retourne une définition du lexique/Encyclo si le terme est exact.
+
+    La définition concise enrichie depuis Wikipédia est privilégiée pour les
+    fiches ; à défaut, la définition longue du glossaire est utilisée.
+    """
     profil = profil if profil is not None else profil_par_defaut()
     entree = (profil.get("termes") or {}).get(normaliser(terme))
     if isinstance(entree, dict):
-        return entree.get("definition") or ""
+        return (entree.get("definition_concise") or ""
+                or entree.get("definition") or "")
     return ""

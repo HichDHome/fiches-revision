@@ -16,7 +16,12 @@ import time
 
 import flet as ft
 
-from . import apercu, logos, theme
+from . import apercu, logos, personnalisation, theme
+
+try:
+    import icones
+except Exception:
+    icones = None
 
 try:
     import parametres
@@ -86,7 +91,8 @@ def _dossier_fiches():
 
 def main(page: ft.Page):
     theme.appliquer_theme(page)
-    page.title = "Fiches-Révision — aperçu live"
+    page.title = (icones.titre_fenetre("aperçu live") if icones
+                  else "Fiches-Révision — aperçu live")
     page.padding = 0
     try:
         page.window.width = 1440
@@ -881,6 +887,12 @@ def main(page: ft.Page):
                 "Mes fiches", icon=ft.Icons.FOLDER_OPEN,
                 style=theme.style_bouton_contour(), on_click=ouvrir_mes_fiches),
             ft.OutlinedButton(
+                "Personnalisation", icon=ft.Icons.SETTINGS,
+                style=theme.style_bouton_contour(),
+                tooltip="Nom de l’application et icône (boutons d’option)",
+                on_click=lambda e: personnalisation.dialogue_personnalisation(
+                    page, sur_enregistrement=rafraichir_titre)),
+            ft.OutlinedButton(
                 "Enregistrer", icon=ft.Icons.SAVE,
                 style=theme.style_bouton_contour(), on_click=enregistrer),
             ft.FilledTonalButton(
@@ -1060,13 +1072,23 @@ def main(page: ft.Page):
         return b
 
     # en-tête sombre inspirée du panneau de bureau
+    lbl_titre_app = ft.Text(
+        icones.nom_app() if icones else "Fiches-Révision",
+        size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)
+
+    def rafraichir_titre():
+        lbl_titre_app.value = (icones.nom_app() if icones
+                               else "Fiches-Révision")
+        page.title = (icones.titre_fenetre("aperçu live") if icones
+                      else "Fiches-Révision — aperçu live")
+        page.update()
+
     entete = ft.Container(
         gradient=theme.dégradé_entete_app(),
         padding=ft.Padding(24, 14, 24, 14),
         content=ft.Row([
             ft.Column([
-                ft.Text("Fiches-Révision", size=20,
-                        weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
+                lbl_titre_app,
                 ft.Text("fiches de révision · aperçu live", size=11,
                         color="#FF9AA3B8"),
             ], spacing=1, expand=True),

@@ -1,12 +1,124 @@
 # -*- coding: utf-8 -*-
 """Vue « Encyclo » : recherche, glossaire, QCM et nettoyage guidé."""
 import os
+import re
 import threading
 
 import flet as ft
 
 from . import logos
 from . import theme
+
+
+def _paragraphes(texte):
+    """Découpe un article en paragraphes aérés à afficher."""
+    blocs = [b.strip() for b in re.split(r"\n\s*\n", texte) if b.strip()]
+    if len(blocs) == 1 and len(blocs[0]) > 1200 and "\n" in blocs[0]:
+        blocs = [l.strip() for l in blocs[0].split("\n") if l.strip()]
+    return blocs
+
+
+def _texte_avec_liens(texte, glossaire, naviguer):
+    """TextSpan d’un paragraphe, avec les termes du glossaire cliquables."""
+    import glossaire_enrichir
+    termes = [(c, (e.get("terme") or ""))
+              for c, e in (glossaire or {}).items()]
+    occurrences = glossaire_enrichir.occurrences_termes(texte, termes)
+    spans = []
+    position = 0
+    for debut, fin, _, cle in occurrences:
+        if debut > position:
+            spans.append(ft.TextSpan(text=texte[position:debut]))
+        if naviguer:
+            spans.append(ft.TextSpan(
+                text=texte[debut:fin],
+                style=ft.TextStyle(color=theme.ACCENT,
+                                   decoration=ft.TextDecoration.UNDERLINE),
+                on_click=lambda e, c=cle: naviguer(c)))
+        else:
+            spans.append(ft.TextSpan(text=texte[debut:fin]))
+        position = fin
+    if position < len(texte):
+        spans.append(ft.TextSpan(text=texte[position:]))
+    return spans or [ft.TextSpan(text=texte)]
+
+
+def dialogue_article(page, cle, entree, ouvrir_url=None, generer=None,
+                     naviguer=None, glossaire=None):
+    """Construit le dialogue « article complet » d’une entrée du glossaire.
+
+    Mise en page aérée : galerie d’images locales, sommaire des entrées
+    liées et mentions de termes du glossaire cliquables dans le texte.
+    `naviguer(cle)` ouvre une autre entrée ; `ouvrir_url` et `generer` sont
+    les callbacks des actions du dialogue.
+    """
+    import memoire
+    if glossaire is None:
+        glossaire = memoire.charger().get("glossaire", {})
+    terme = entree.get("terme") or cle
+    article = entree.get("article") or ""
+    url = entree.get("article_url") or ""
+
+    contenu = []
+    # Galerie d’images stockées en local (jusqu’à trois visuels).
+    noms = list(entree.get("article_images") or [])
+    if not noms and entree.get("article_image"):
+        noms = [entree["article_image"]]
+    try:
+        import glossaire_enrichir
+        chemins = [glossaire_enrichir.chemin_image(n) for n in noms]
+    except Exception:
+        chemins = []
+    images = [ft.Image(src=c, width=190, height=150, fit=ft.BoxFit.COVER,
+                       border_radius=10)
+              for c in chemins if c and os.path.exists(c)]
+    if images:
+        contenu.append(ft.Row(images, spacing=10))
+
+    # Sommaire des entrées liées détectées dans le texte de l’article.
+    if article and naviguer:
+        liees = [(c, t) for c, t in
+                 glossaire_enrichir.entrees_liees(article, glossaire)
+                 if c != cle]
+        if liees:
+            contenu.append(ft.Column([
+                ft.Text("Sommaire — entrées liées", size=12,
+                        weight=ft.FontWeight.BOLD, color=theme.MUTED),
+                ft.Row([ft.TextButton(
+                    t, icon=ft.Icons.LINK,
+                    on_click=lambda e, c=c: naviguer(c))
+                    for c, t in liees], wrap=True, spacing=4, run_spacing=4),
+            ], spacing=6))
+
+    # Texte en paragraphes aérés, mentions de termes cliquables.
+    for paragraphe in _paragraphes(article) if article else []:
+        contenu.append(ft.Text(
+            spans=_texte_avec_liens(paragraphe, glossaire, naviguer),
+            size=15, color=theme.TEXTE))
+    if not article:
+        texte = (entree.get("definition_concise") or ""
+                 or entree.get("definition") or "")
+        contenu.append(ft.Text(
+            texte or "Aucun contenu pour cette entrée.",
+            size=15, selectable=True, color=theme.MUTED))
+
+    actions = []
+    if not article and generer:
+        actions.append(ft.TextButton(
+            "Générer l’article illustré", icon=ft.Icons.AUTO_AWESOME,
+            on_click=lambda e: generer()))
+    if url and ouvrir_url:
+        actions.append(ft.TextButton(
+            "Ouvrir sur Wikipédia", icon=ft.Icons.OPEN_IN_NEW,
+            on_click=lambda e: ouvrir_url(url)))
+    actions.append(ft.TextButton(
+        "Fermer", on_click=lambda e: page.pop_dialog()))
+    return ft.AlertDialog(
+        modal=True,
+        title=ft.Text(terme, size=20, weight=ft.FontWeight.BOLD),
+        content=ft.Column(contenu, spacing=16, scroll=ft.ScrollMode.AUTO,
+                          width=860, height=640),
+        actions=actions)
 
 
 def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
@@ -121,7 +233,7 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
 
     # ---------------------------------------------------------- glossaire
     stats = ft.Row(spacing=10, wrap=True, run_spacing=8)
-    f_filtre = ft.TextField(label="Filtrer le glossaire", expand=True,
+    f_filtre = ft.TextField(label="Filtrer le glossaire",
                             on_change=lambda e: maj_liste_glossaire())
     f_ue_qcm = ft.Dropdown(
         label="UE du QCM", value="Toutes les UE", width=260, text_size=13,
@@ -388,6 +500,102 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
             f_ue_qcm.value = "Toutes les UE"
         f_ue_qcm.options = [ft.dropdown.Option(v) for v in valeurs]
 
+    def naviguer_article(cle):
+        """Ouvre une autre entrée depuis un lien du dialogue article."""
+        page.pop_dialog()
+        ouvrir_article(cle)
+
+    def ouvrir_article(cle, entree=None):
+        """Ouvre une entrée en grand : article complet illustré si présent."""
+        import memoire
+        if entree is None:
+            entree = memoire.charger().get("glossaire", {}).get(cle) or {}
+        dlg = dialogue_article(
+            page, cle, entree, ouvrir_url=ouvrir_url,
+            generer=lambda: generer_article_a_la_demande(cle),
+            naviguer=naviguer_article)
+        page.show_dialog(dlg)
+        page.update()
+        return dlg
+
+    def generer_article_a_la_demande(cle):
+        """Génère le contenu d’une entrée à la demande, puis rouvre le dialogue."""
+        btn_enrichir.disabled = True
+        barre_enrichir_progress.visible = True
+        lbl_enrichir.visible = True
+        lbl_enrichir.value = "Génération de l’article…"
+        page.update()
+
+        def travail():
+            try:
+                import memoire
+                import glossaire_enrichir
+                entree = memoire.charger().get("glossaire", {}).get(cle) or {}
+                glossaire_enrichir.enrichir_entree(
+                    cle, entree, avec_article=True)
+                notifier(f"« {entree.get('terme') or cle} » enrichi.")
+            except Exception as ex:
+                notifier(f"Génération impossible : {ex}", erreur=True)
+            finally:
+                btn_enrichir.disabled = False
+                lbl_enrichir.value = ""
+                lbl_enrichir.visible = False
+                barre_enrichir_progress.visible = False
+                rafraichir_glossaire()
+                ouvrir_article(cle)
+
+        threading.Thread(target=travail, daemon=True).start()
+
+    def lancer_enrichissement(_=None):
+        """Génère concise + article illustré pour tout le glossaire."""
+        btn_enrichir.disabled = True
+        barre_enrichir_progress.visible = True
+        lbl_enrichir.visible = True
+        lbl_enrichir.value = "Enrichissement du glossaire…"
+        page.update()
+        threading.Thread(target=travail_enrichissement, daemon=True).start()
+
+    def travail_enrichissement():
+        try:
+            import glossaire_enrichir
+
+            def progression(index, total, terme):
+                lbl_enrichir.value = f"{index}/{total} · {terme}"
+                barre_enrichir_progress.value = index / total if total else 0
+                page.update()
+
+            stats = glossaire_enrichir.enrichir_glossaire(
+                avec_article=True, progression=progression, workers=4)
+            message = (f"Enrichi : {stats['concises']} définition(s) concise(s), "
+                       f"{stats['articles']} article(s) illustré(s).")
+            if stats["echecs"]:
+                message += f" {len(stats['echecs'])} entrée(s) en échec."
+            notifier(message, erreur=not stats["traitees"])
+            lbl_enrichir.value = message
+        except Exception as ex:
+            lbl_enrichir.value = f"Enrichissement impossible : {ex}"
+            notifier(f"Enrichissement impossible : {ex}", erreur=True)
+        finally:
+            btn_enrichir.disabled = False
+            lbl_enrichir.visible = False
+            barre_enrichir_progress.visible = False
+            rafraichir_glossaire()
+
+    btn_enrichir = ft.FilledTonalButton(
+        "Enrichir le glossaire", icon=ft.Icons.AUTO_AWESOME,
+        tooltip="Définition concise pour les fiches + article complet "
+                "illustré pour chaque entrée (Wikipédia + Pixabay, "
+                "stocké en local)",
+        style=theme.style_bouton_secondaire(),
+        on_click=lancer_enrichissement)
+    barre_enrichir_progress = ft.ProgressBar(expand=True, visible=False)
+    lbl_enrichir = ft.Text("", size=12, color=theme.MUTED, expand=True,
+                           visible=False)
+    barre_enrichir = ft.Column([
+        ft.Row([btn_enrichir, barre_enrichir_progress], spacing=10),
+        lbl_enrichir,
+    ], spacing=4)
+
     def maj_liste_glossaire():
         entrees, fiches, confirms, auteurs = donnees_glossaire()
         maj_stats(entrees, fiches, confirms, auteurs)
@@ -407,6 +615,10 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
                 selection[cle] = type_r
             occ = e.get("occurrences", 1)
             ue = e.get("ue", "")
+            concise = e.get("definition_concise") or ""
+            apercu = concise or definition
+            if len(apercu) > 220:
+                apercu = apercu[:217].rstrip() + "…"
             cartes.append(ft.Container(
                 content=ft.Column([
                     ft.Row([
@@ -414,28 +626,34 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
                             value=cle in selection,
                             on_change=lambda e, c=cle, t=type_r:
                             _basculer(c, t, e)),
-                        ft.Icon(ft.Icons.MENU_BOOK_OUTLINED, size=16,
+                        ft.Icon(ft.Icons.MENU_BOOK_OUTLINED, size=18,
                                 color=theme.ACCENT),
-                        ft.Text(terme, size=13, weight=ft.FontWeight.BOLD,
+                        ft.Text(terme, size=15, weight=ft.FontWeight.BOLD,
                                 expand=True),
+                        ft.IconButton(
+                            icon=ft.Icons.OPEN_IN_FULL, icon_size=18,
+                            tooltip="Ouvrir l’article complet en grand",
+                            on_click=lambda e, c=cle, en=e:
+                            ouvrir_article(c, en)),
                         ft.TextButton(
                             "Modifier",
                             on_click=lambda e, c=cle, en=e:
                             modifier_entree(c, en)),
                         ft.Container(
-                            content=ft.Text(f"×{occ}", size=10,
+                            content=ft.Text(f"×{occ}", size=11,
                                             color=theme.hexc(theme.VERT),
                                             weight=ft.FontWeight.BOLD),
                             bgcolor="#FF173A38", border_radius=99,
                             padding=ft.Padding(8, 2, 8, 2)),
                     ]),
-                    ft.Text((ue + " · ") if ue else "", size=10,
+                    ft.Text((ue + " · ") if ue else "", size=12,
                             color=theme.MUTED, visible=bool(ue)),
-                    ft.Text(definition, size=12, selectable=True),
-                ], spacing=3),
+                    ft.Text(apercu, size=13, color=theme.TEXTE),
+                ], spacing=4),
                 bgcolor=theme.PANEL_HAUT,
                 border=theme.bordure(1, theme.LIGNE),
-                border_radius=12, padding=ft.Padding(12, 8, 12, 8)))
+                border_radius=12, padding=ft.Padding(12, 10, 12, 10),
+                on_click=lambda e, c=cle, en=e: ouvrir_article(c, en)))
         liste_glossaire.controls = cartes or [ft.Text(
             "Aucune entrée. Génére des fiches ou complète depuis Wikipédia.",
             size=12, color=theme.MUTED)]
@@ -602,6 +820,7 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
             ], spacing=8, wrap=True, run_spacing=8),
             stats,
             f_filtre,
+            barre_enrichir,
             barre_gestion,
             *scan_controls,
             ft.Container(height=1, bgcolor=theme.hexc(theme.LIGNE)),
