@@ -1036,8 +1036,24 @@ def main(page: ft.Page):
     ], spacing=8, wrap=False,
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
     def badge_fiche(_=None):
+        """Badge « Fiche » : revient à la vue Fiche et surligne le formulaire.
+
+        Le simple focus sur le titre ne donnait aucun retour visible ; le
+        surlignage de la carte formulaire rend le clic explicite.
+        """
+        basculer_vue("fiche")
         f_titre.focus()
+        carte_form.border = theme.bordure(2, theme.ACCENT)
         page.update()
+
+        def clear_surlignage():
+            try:
+                carte_form.border = theme.bordure(1, theme.LIGNE)
+                page.update()
+            except Exception:
+                pass
+
+        threading.Timer(1.4, clear_surlignage).start()
 
     def badge_pdf(_=None):
         generer(avec_pdf=True)
