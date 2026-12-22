@@ -35,6 +35,13 @@ def _get_json(url):
     raise RuntimeError("Wikipédia inaccessible")
 
 
+def est_erreur_reseau(exc):
+    """True si l'exception vient du réseau (pas d'un article introuvable)."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return exc.code != 404
+    return isinstance(exc, urllib.error.URLError)
+
+
 def resume(titre):
     """Retourne (titre_canonique, extrait) ou lève une exception."""
     slug = urllib.parse.quote(titre.strip().replace(" ", "_"))

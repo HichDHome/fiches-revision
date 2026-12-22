@@ -81,7 +81,7 @@ $fichiers = @(
     "lire_documents.py", "generateur_docx.py", "apprendre_wiki.py",
     "extraire_texte.py", "glossaire_gui.py", "icones.py", "generer_icones.py",
     "recherche.py",
-    "sources.json", "requirements.txt", "LISEZMOI.md")
+    "sources.json", "requirements.txt", "README.md")
 # paquet fiche_flet (interface Flet, aperçu live)
 $srcFlet = Join-Path $racine "fiche_flet"
 if (Test-Path $srcFlet) { Copy-Item $srcFlet (Join-Path $dossierApp "fiche_flet") -Recurse -Force }

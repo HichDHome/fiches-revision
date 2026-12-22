@@ -1,6 +1,6 @@
 ﻿# Crée un paquet ZIP autonome à partager (ex. avec ton frère) :
 #   powershell -ExecutionPolicy Bypass -File installateur\creer_paquet.ps1
-# Le ZIP contient l'application + le skin + l'installeur (hors ligne si
+# Le ZIP contient l'application et l'installeur (hors ligne si
 # installateur\wheels existe). Le destinataire dézippe puis double-clique
 # sur Installer-Fiches-Revision.bat.
 
@@ -16,7 +16,7 @@ foreach ($f in @(
     "lire_documents.py", "generateur_docx.py", "apprendre_wiki.py",
     "extraire_texte.py", "glossaire_gui.py", "icones.py", "generer_icones.py",
     "recherche.py",
-    "sources.json", "requirements.txt", "LISEZMOI.md", "generer_icones.py")) {
+    "sources.json", "requirements.txt", "README.md", "generer_icones.py")) {
     if (Test-Path (Join-Path $racine $f)) {
         Copy-Item (Join-Path $racine $f) $c -Force
     }
@@ -27,7 +27,7 @@ if (Test-Path (Join-Path $racine "fiche_flet")) {
 }
 Copy-Item (Join-Path $racine "installateur") "$c\installateur" -Recurse -Force
 
-# roues hors ligne si preparees (voir LISEZMOI)
+# roues hors ligne si preparees (voir README)
 if (Test-Path (Join-Path $racine "installateur\wheels")) {
     Copy-Item (Join-Path $racine "installateur\wheels") "$c\installateur\wheels" -Recurse -Force
 }

@@ -76,8 +76,7 @@ def completer(data: dict, progression=None, avec_sources=False):
     data est modifié en place ; les définitions complétées sont aussi
     injectées dans le glossaire (mémoire).
     """
-    import urllib.error
-    import apprendre_wiki
+    import wikipedia_suggestions as ws
 
     try:
         import memoire
@@ -102,21 +101,11 @@ def completer(data: dict, progression=None, avec_sources=False):
                     if case_a_completer(ligne[j]):
                         cibles.append((s, i, j, terme))
     total, completes, introuvables = len(cibles), 0, []
-    sources = {"encyclo": 0, "wikipedia": 0}
+    sources = {"encyclo": 0, "wikipedia": 0, "reseau": 0}
 
     def interroger(recherche):
-        """resume_wikipedia avec 3 essais (Wikipédia renvoie 429 si
-        les appels sont rapprochés)."""
-        pause = 4.0
-        for essai in range(3):
-            try:
-                return apprendre_wiki.resume_wikipedia(recherche)
-            except urllib.error.HTTPError as e:
-                if e.code != 429 or essai == 2:
-                    raise
-                time.sleep(pause)
-                pause *= 2
-        raise RuntimeError("inaccessible")
+        """Résumé Wikipédia avec retries anti-429 (module partagé)."""
+        return ws.resume(recherche)
 
     ue = data.get("ue", "Général")
     for k, (s, i, j, terme) in enumerate(cibles, 1):
@@ -148,8 +137,11 @@ def completer(data: dict, progression=None, avec_sources=False):
                 raise ValueError("homonymie")
             if not texte:
                 raise ValueError("résumé vide")
-        except Exception:
-            introuvables.append(terme)
+        except Exception as exc:
+            if ws.est_erreur_reseau(exc):
+                sources["reseau"] += 1
+            else:
+                introuvables.append(terme)
             time.sleep(1.0)          # évite le 429 de Wikipédia
             continue
         s["lignes"][i][j] = texte

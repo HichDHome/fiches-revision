@@ -460,7 +460,13 @@ class EditeurSections:
                 if not texte:
                     raise ValueError("résumé vide")
                 self._montrer_alternative(sec, i, terme, texte)
-            except Exception:
+            except Exception as exc:
+                if ws.est_erreur_reseau(exc):
+                    if self.notifier:
+                        self.notifier(
+                            "Wikipédia injoignable : vérifie ta connexion "
+                            "Internet, puis réessaie.", erreur=True)
+                    return
                 # pas d'article exact : proposer les plus pertinents
                 try:
                     suggestions = ws.rechercher_articles(terme)
@@ -540,8 +546,13 @@ class EditeurSections:
                 if not texte:
                     raise ValueError("résumé vide")
                 self._montrer_alternative(sec, i, terme, texte)
-            except Exception:
-                if self.notifier:
+            except Exception as exc:
+                if ws.est_erreur_reseau(exc):
+                    if self.notifier:
+                        self.notifier(
+                            "Wikipédia injoignable : vérifie ta connexion "
+                            "Internet, puis réessaie.", erreur=True)
+                elif self.notifier:
                     self.notifier(f"Wikipédia : « {titre} » illisible.",
                                   erreur=True)
 

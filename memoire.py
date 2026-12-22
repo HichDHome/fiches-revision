@@ -20,7 +20,6 @@ Usage :
 import argparse
 import json
 import os
-import subprocess
 import sys
 from datetime import date
 
@@ -41,8 +40,6 @@ _CHEMINS_LEGACY = (
 # ancien dossier de données (avant renommage Fiches-Révision)
 _ANCIEN_DOSSIER = os.path.join(
     os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Fiches-Revision")
-DOSSIER_RAINMETER = os.path.expanduser(
-    "~").replace("\\", "/") + "/Documents/Rainmeter/Skins/Fiches-Revision/@Resources"
 
 
 def _migrer_dossier():
@@ -116,60 +113,6 @@ def sauvegarder(m):
     os.makedirs(DOSSIER_DONNEES, exist_ok=True)
     with open(FICHIER_MEMOIRE, "w", encoding="utf-8") as f:
         json.dump(m, f, ensure_ascii=False, indent=2)
-
-
-def exporter_rainmeter(dossier=None):
-    """Exporte les stats du glossaire pour le skin Rainmeter.
-
-    Rainmeter est ABANDONNÉ (phase 2) : ne fait plus rien, conservé
-    uniquement pour la compatibilité avec les appels existants."""
-    return
-    m = charger()
-    cible = dossier or DOSSIER_RAINMETER
-    try:
-        os.makedirs(cible, exist_ok=True)
-    except OSError:
-        return
-    conf = sum(1 for t in m["glossaire"].values()
-               if t.get("occurrences", 1) > 1)
-    if m['journal']:
-        nom = m['journal'][-1]['fichier']
-        for suffixe in ('_fiche.docx', '_fiche', '.docx'):
-            if nom.endswith(suffixe):
-                nom = nom[: -len(suffixe)]
-                break
-        derniere = nom.replace('_', ' ')[:32]
-    else:
-        derniere = 'aucune'
-    lignes = [
-        f"Fiches={len(m['journal'])}",
-        f"Derniere={derniere}",
-        f"Termes={len(m['glossaire'])}",
-        f"Confirmes={conf}",
-        f"Auteurs={len(m['auteurs'])}",
-    ]
-    top = sorted(m["glossaire"].values(),
-                 key=lambda e: -e.get("occurrences", 1))[:8]
-    for i, e in enumerate(top, 1):
-        d = e["definition"][:64] + ("..." if len(e["definition"]) > 64 else "")
-        lignes.append(f"Gloss{i}={e['terme']} - {d}")
-    for i in range(len(top) + 1, 9):
-        lignes.append(f"Gloss{i}=")
-    chemin = os.path.join(cible, "Stats.inc")
-    with open(chemin, "w", encoding="utf-16") as f:
-        f.write("[Variables]\n" + "\n".join(lignes) + "\n")
-
-
-def rafraichir_rainmeter():
-    """Rainmeter abandonné : ne fait plus rien (compatibilité)."""
-    return
-    exe = os.path.expandvars(r"%ProgramW6432%\Rainmeter\Rainmeter.exe")
-    if os.path.exists(exe):
-        try:
-            subprocess.run([exe, "!Refresh", "Fiches-Revision"], timeout=10,
-                           creationflags=subprocess.CREATE_NO_WINDOW)
-        except Exception:
-            pass
 
 
 def densite_fiche(data):
@@ -270,12 +213,6 @@ def enregistrer_fiche(data, nom_fichier, police=None, pages=2):
     })
 
     sauvegarder(m)
-    # Mise a jour du panneau Rainmeter si present
-    try:
-        exporter_rainmeter()
-        rafraichir_rainmeter()
-    except Exception:
-        pass
     return appris
 
 
@@ -384,11 +321,6 @@ def injecter_ressource(ue, type_r, terme, definition):
             }
             retour = "nouveau"
     sauvegarder(m)
-    try:
-        exporter_rainmeter()
-        rafraichir_rainmeter()
-    except Exception:
-        pass
     return retour, f"{type_r} « {terme} » ({retour}, UE {ue})"
 
 
@@ -445,11 +377,6 @@ def supprimer_entree(cle, type_entree="definition"):
     if cle.lower() in dico:
         del dico[cle.lower()]
         sauvegarder(m)
-        try:
-            exporter_rainmeter()
-            rafraichir_rainmeter()
-        except Exception:
-            pass
         return True
     return False
 

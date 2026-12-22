@@ -3,7 +3,7 @@
 
 Usage :
     python apprendre_wiki.py "Sigmund Freud"
-    (appelé par le skin Rainmeter : bouton « + Glossaire » de chaque résultat)
+    (résumé Wikipédia + détection d'UE + injection dans la mémoire)
 
 Chaîne :
     1. Récupère le résumé FR de l'article (API REST Wikipédia).

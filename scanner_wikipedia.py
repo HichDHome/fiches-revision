@@ -21,7 +21,6 @@ Usage :
 """
 import re
 import time
-import urllib.error
 from datetime import date
 
 
@@ -104,24 +103,14 @@ def _recherche(terme):
 
 
 def _resume_wiki(terme):
-    """Résumé Wikipédia d'un terme, avec retries anti-429.
+    """Résumé Wikipédia d'un terme via le module partagé (retries anti-429).
 
     Retourne (titre_canonique, phrase) ou lève une exception (terme
     introuvable, homonymie, Wikipédia injoignable…).
     """
-    import apprendre_wiki
     from completion_wikipedia import _phrase
-    pause = 4.0
-    for essai in range(3):
-        try:
-            titre, extrait = apprendre_wiki.resume_wikipedia(
-                _recherche(terme))
-            break
-        except urllib.error.HTTPError as e:
-            if e.code != 429 or essai == 2:
-                raise
-            time.sleep(pause)
-            pause *= 2
+    import wikipedia_suggestions as ws
+    titre, extrait = ws.resume(_recherche(terme))
     phrase = _phrase(extrait, 300)
     debut = phrase[:90].lower()
     if ("nom de famille" in debut or "peut désigner" in debut
@@ -140,6 +129,7 @@ def scanner_fiches(fiches, progression=None):
     Retourne un dict de stats (voir message_stats).
     """
     import memoire
+    import wikipedia_suggestions as ws
 
     m = memoire.charger()
     today = date.today().isoformat()
@@ -185,7 +175,8 @@ def scanner_fiches(fiches, progression=None):
 
     stats = {"fiches": len(fiches), "termes": len(termes), "nouveaux": 0,
              "enrichis": 0, "confirmes": 0, "wikipedia": 0, "fiche": 0,
-             "introuvables": [], "auteurs": 0, "ue": ue_globale}
+             "introuvables": [], "auteurs": 0, "ue": ue_globale,
+             "reseau": 0}
 
     def ue_de(ues, titre="", extrait=""):
         """UE d'un terme : celle de ses fiches, sinon déduite de Wikipédia."""
@@ -210,8 +201,11 @@ def scanner_fiches(fiches, progression=None):
         wiki = None
         try:
             wiki = _resume_wiki(t["terme"])
-        except Exception:
-            stats["introuvables"].append(t["terme"])
+        except Exception as exc:
+            if ws.est_erreur_reseau(exc):
+                stats["reseau"] += 1
+            else:
+                stats["introuvables"].append(t["terme"])
             time.sleep(1.0)          # évite le 429 de Wikipédia
         if wiki:
             stats["wikipedia"] += 1
@@ -319,6 +313,9 @@ def message_stats(s):
     if s["fiche"]:
         parties.append(f"{s['fiche']} créée(s) depuis la fiche")
     msg = "Scan : " + ", ".join(parties) + f" — UE : {s['ue']}."
+    if s.get("reseau"):
+        msg += (f" Wikipédia injoignable pour {s['reseau']} terme(s) : "
+                "vérifie ta connexion Internet.")
     if s["auteurs"]:
         msg += f" {s['auteurs']} auteur(s)."
     if s["introuvables"]:

@@ -345,16 +345,6 @@ class FichesRevisionApp(tk.Tk):
                 f.write(DOSSIER)
         except OSError:
             pass
-        # màj du skin s'il est installé à l'emplacement standard
-        res = os.path.join(os.path.expanduser("~"), "Documents", "Rainmeter",
-                           "Skins", "Fiches-Revision", "@Resources")
-        if os.path.isdir(res):
-            try:
-                with open(os.path.join(res, "chemin_app.txt"), "w",
-                          encoding="utf-8") as f:
-                    f.write(DOSSIER)
-            except OSError:
-                pass
 
     def _premier_lancement(self):
         """Première ouverture : l'utilisateur choisit SA discipline —

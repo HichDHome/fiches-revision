@@ -10,7 +10,9 @@ Réutilise sans modification :
 """
 import json
 import os
+import shutil
 import threading
+import time
 
 import flet as ft
 
@@ -152,26 +154,56 @@ def main(page: ft.Page):
                        for c in base).strip(" _")[:60] or "ma_fiche"
         return os.path.join(dossier, base + ".json")
 
-    def ecrire_json(chemin=None):
-        """Écrit la fiche courante ; sans chemin, réutilise celui de la
-        fiche ouverte (ou en crée un si elle n'en a pas encore)."""
+    def ecrire_json(chemin=None, backup=False):
+        """Écrit la fiche de façon atomique (fichier temporaire puis
+        remplacement), pour éviter un JSON corrompu en cas de coupure.
+
+        `backup=True` conserve toujours la version précédente dans `.bak` ;
+        en écriture automatique, le backup est renouvelé au plus une fois
+        par heure.
+        """
         if chemin is None:
             chemin = etat["chemin_json"] or calculer_chemin()
-        with open(chemin, "w", encoding="utf-8") as f:
-            json.dump(etat["data"], f, ensure_ascii=False, indent=2)
+        os.makedirs(os.path.dirname(chemin), exist_ok=True)
+        if os.path.exists(chemin):
+            ancienne = chemin + ".bak"
+            age = time.time() - os.path.getmtime(chemin)
+            if backup or not os.path.exists(ancienne) or age > 3600:
+                try:
+                    shutil.copy2(chemin, ancienne)
+                except OSError:
+                    pass
+        temporaire = chemin + ".tmp"
+        try:
+            with open(temporaire, "w", encoding="utf-8") as f:
+                json.dump(etat["data"], f, ensure_ascii=False, indent=2)
+            os.replace(temporaire, chemin)
+        except Exception:
+            try:
+                if os.path.exists(temporaire):
+                    os.remove(temporaire)
+            except OSError:
+                pass
+            raise
         etat["chemin_json"] = chemin
         return chemin
 
     def sauvegarde_auto():
-        """Enregistrement automatique silencieux de la fiche ouverte."""
+        """Enregistrement automatique : statut discret, pas de snackbars."""
         d = etat["data"]
         if not (d.get("recto") or d.get("verso")) and not etat["chemin_json"]:
             return          # fiche jamais créée : ne pas écrire de vide
         try:
             ecrire_json()
+            lbl_sauvegarde.value = "Enregistré ✓"
+            lbl_sauvegarde.color = theme.MUTED
             _journal_extraction("sauvegarde auto : "
                                 + os.path.basename(etat["chemin_json"]))
         except Exception as ex:
+            lbl_sauvegarde.value = (
+                "Enregistrement impossible : vérifie que le dossier des "
+                "fiches est accessible")
+            lbl_sauvegarde.color = theme.DANGER
             _journal_extraction(f"ERREUR sauvegarde auto : {ex}")
 
     def planifier_apercu():
@@ -202,7 +234,7 @@ def main(page: ft.Page):
     # ---------------------------------------------------------- documents
     docs = {"chemins": []}
     lbl_docs = ft.Text("Aucun document", size=12, color=theme.MUTED)
-    galerie = ft.Row(spacing=10, scroll=ft.ScrollMode.AUTO, height=215,
+    galerie = ft.Row(spacing=10, scroll=ft.ScrollMode.AUTO, height=225,
                      visible=False)
     cases_extraction = {c: ft.Checkbox(label=c, value=True)
                         for c in ("notions", "définitions", "théories",
@@ -243,23 +275,23 @@ def main(page: ft.Page):
         """Miniature nommée d'un document ; double-clic pour l'ouvrir."""
         nom = os.path.basename(chemin)
         if png:
-            image = ft.Image(src=png, width=120, height=150,
+            image = ft.Image(src=png, width=124, height=155,
                              fit=ft.BoxFit.CONTAIN, border_radius=8)
         else:
             image = ft.Container(
                 content=ft.Icon(ft.Icons.DESCRIPTION_OUTLINED, size=48,
                                 color=theme.MUTED),
-                width=120, height=150, alignment=ft.Alignment.CENTER,
+                width=124, height=155, alignment=ft.Alignment.CENTER,
                 bgcolor=theme.PANEL, border_radius=8)
         return ft.GestureDetector(
             content=ft.Container(
                 content=ft.Column([
                     image,
-                    ft.Text(nom, size=11, text_align=ft.TextAlign.CENTER,
+                    ft.Text(nom, size=12, text_align=ft.TextAlign.CENTER,
                             max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
                 ], spacing=4,
                     horizontal_alignment=ft.CrossAxisAlignment.CENTER),
-                width=140, padding=6, bgcolor=theme.PANEL_HAUT,
+                width=150, padding=6, bgcolor=theme.PANEL_HAUT,
                 border_radius=12, border=theme.bordure(1, theme.LIGNE)),
             tooltip="Double-clic pour ouvrir et consulter",
             on_double_tap=lambda e, p=chemin: ouvrir_document(p))
@@ -322,8 +354,9 @@ def main(page: ft.Page):
             if decouverts:
                 journal += " — détecté : " + ", ".join(decouverts)
             if len(texte.strip()) < 50:
-                journal = ("Texte extrait quasi vide — le PDF est peut-être "
-                           "scanné, protégé ou illisible. " + journal)
+                journal = ("Aucun texte exploitable : si le PDF est scanné "
+                           "ou protégé, convertis-le en PDF avec texte ou "
+                           "en Word, puis réessaie. " + journal)
             _journal_extraction(
                 f"sections créées : {len(res['recto']) + len(res['verso'])}")
             lbl_travail.value = journal
@@ -404,6 +437,18 @@ def main(page: ft.Page):
         except Exception as ex:
             statut(f"Lecture impossible : {ex}", erreur=True)
             return
+        from . import validation
+        if not isinstance(d, dict) \
+                or not isinstance(d.get("recto", []), list) \
+                or not isinstance(d.get("verso", []), list):
+            statut("Fiche illisible : structure JSON inattendue. Vérifie "
+                   "que le fichier est bien une fiche générée.",
+                   erreur=True)
+            return
+        d, changements, avertissements = validation.normaliser_fiche(d)
+        if avertissements:
+            _journal_extraction("migration fiche : "
+                                + " | ".join(avertissements))
         etat["data"] = d
         etat["chemin_json"] = chemin
         f_titre.value = d.get("titre", "")
@@ -413,7 +458,13 @@ def main(page: ft.Page):
             f_ue.value = d["ue"]
         ed.rebuild()
         rafraichir()
-        statut(f"Fiche chargée : {os.path.basename(chemin)}")
+        if changements:
+            try:
+                ecrire_json()   # persiste la migration de la fiche
+            except Exception as ex:
+                _journal_extraction(f"ERREUR migration fiche : {ex}")
+        statut(f"Fiche chargée : {os.path.basename(chemin)}"
+               + (" (migrée)" if changements else ""))
 
     def liste_fiches():
         """Fiches du dossier de sortie : (nom_docx, chemin_json)."""
@@ -569,7 +620,7 @@ def main(page: ft.Page):
         """Écrit la fiche dans le dossier des fiches, sans rien demander.
         Le JSON est créé automatiquement derrière le .docx."""
         rafraichir()
-        chemin = ecrire_json(calculer_chemin())
+        chemin = ecrire_json(calculer_chemin(), backup=True)
         if not discret:
             statut("Fiche enregistrée dans tes fiches : "
                    + os.path.splitext(os.path.basename(chemin))[0])
@@ -646,6 +697,9 @@ def main(page: ft.Page):
                 msg += (" Introuvables : "
                         + ", ".join(introuvables[:8])
                         + ("…" if len(introuvables) > 8 else "") + ".")
+            if sources.get("reseau"):
+                msg += (f" Wikipédia injoignable pour {sources['reseau']} "
+                        "terme(s) : vérifie ta connexion Internet.")
             lbl_travail.value = msg
         except Exception as ex:
             lbl_travail.value = f"Erreur Wikipédia : {ex}"
@@ -716,6 +770,12 @@ def main(page: ft.Page):
                         style=theme.style_bouton_primaire(), on_click=generer),
     ], spacing=8, wrap=True, run_spacing=8)
 
+    lbl_sauvegarde = ft.Text("", size=11, color=theme.MUTED)
+    barre_actions = ft.Container(
+        content=ft.Column([boutons, lbl_sauvegarde], spacing=6),
+        bgcolor=theme.PANEL, border_radius=16, padding=12,
+        shadow=theme.OMBRE_CARTE_SOMBRE)
+
     carte_form = ft.Container(
         content=ft.Column([
             ft.Text("Fiche", size=18, weight=ft.FontWeight.BOLD),
@@ -726,8 +786,6 @@ def main(page: ft.Page):
                     f_ue,
                 ], spacing=12)),
             carte_sections,
-            ft.Divider(),
-            boutons,
         ], spacing=12, scroll=ft.ScrollMode.AUTO),
         bgcolor=theme.PANEL, border_radius=16, padding=18,
         shadow=theme.OMBRE_CARTE_SOMBRE)
@@ -768,16 +826,24 @@ def main(page: ft.Page):
         shadow=theme.OMBRE_PAPIER_SOMBRE, expand=True)
 
     conteneur_fiche = ft.Container(
-        content=ft.ResponsiveRow([
-            ft.Container(content=carte_form, col={"xs": 10, "md": 5, "lg": 4}),
-            ft.Container(content=ft.Column([
-                ft.Text("Aperçu (rendu Word, en temps réel)", size=12,
-                        color=theme.MUTED),
-                feuille,
-            ], spacing=8, expand=True),
-                col={"xs": 10, "md": 5, "lg": 6}, expand=True),
-        ], columns=10, spacing=16, expand=True,
-           vertical_alignment=ft.CrossAxisAlignment.START),
+        content=ft.Column([
+            barre_actions,
+            ft.ResponsiveRow([
+                ft.Container(content=carte_form,
+                             col={"xs": 10, "md": 5, "lg": 4}),
+                ft.Container(content=ft.ResponsiveRow([
+                    ft.Container(content=ft.Column([
+                        ft.Text("Aperçu (rendu Word, en temps réel)", size=12,
+                                color=theme.MUTED),
+                        feuille,
+                    ], spacing=8, expand=True),
+                        col={"xs": 10, "lg": 8}, expand=True),
+                ], columns=10, spacing=0, expand=True,
+                   alignment=ft.MainAxisAlignment.CENTER),
+                    col={"xs": 10, "md": 5, "lg": 6}, expand=True),
+            ], columns=10, spacing=16, expand=True,
+               vertical_alignment=ft.CrossAxisAlignment.START),
+        ], spacing=12, expand=True),
         padding=18, expand=True)
     conteneur_encyclo = ft.Container(
         content=vue_encyclo, padding=18, expand=True, visible=False)
