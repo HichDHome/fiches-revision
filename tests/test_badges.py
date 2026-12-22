@@ -58,4 +58,21 @@ print("OK survol quasi imperceptible du picto uniquement")
 bandeau = logos.bandeau_encyclo(page=FakePage())
 assert bandeau is not None
 print("OK bandeau Encyclo construit sans page réelle")
+
+# Généralisation : tous les bandeaux utilisent le même état d’animation par page
+class PageFactice:
+    pass
+
+
+page_factice = PageFactice()
+etat1 = logos._etat_animation(page_factice)
+etat2 = logos._etat_animation(page_factice)
+assert etat1 is etat2 and etat1["lance"] is False
+print("OK état d’animation unique partagé par page")
+
+for badges in (logos.BADGES_FICHE, logos.BADGES_UE):
+    bandeau = logos.bandeau_section(
+        "Titre", "Sous-titre", badges=badges, page=FakePage(), animer=True)
+    assert bandeau is not None
+print("OK bandeaux Fiche et UE construits avec animation demandée")
 print("TOUS LES TESTS BADGES SONT PASSÉS")

@@ -1092,6 +1092,7 @@ def main(page: ft.Page):
         "Fiche de révision",
         "Documents, extraction et aperçu fidèle au Word",
         badges=logos.BADGES_FICHE, etiquette="FICHE  ·  EXTRACTION  ·  EXPORT",
+        page=page, animer=True,
         actions={"Fiche": badge_fiche, "Extraction": choisir_documents,
                  "PDF": badge_pdf},
         tooltips={"Fiche": "Modifier le titre et le contenu de la fiche",

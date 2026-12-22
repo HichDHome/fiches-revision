@@ -4,10 +4,11 @@
 Le bandeau Encyclo sert de référence : dégradé violet–bleu–turquoise, coins
 arrondis et badges colorés. Les autres vues réutilisent le même composant.
 
-Animation (Encyclo uniquement) : les badges restent fixes ; seuls les pictos
-sont animés — oscillation douce en continu avec phase décalée, survol quasi
-imperceptible et tremblement au clic. L’espacement des badges est suffisant
-pour qu’ils ne se touchent jamais, même en animation.
+Animation : les badges restent fixes ; seuls les pictos sont animés —
+oscillation douce en continu avec phase décalée, survol quasi imperceptible
+et tremblement au clic. L’espacement des badges est suffisant pour qu’ils ne
+se touchent jamais, même en animation. Une coroutine unique par page anime
+tous les bandeaux (Fiche, Encyclo, UE).
 """
 import asyncio
 import math
@@ -77,6 +78,15 @@ def _badge(icone, couleur, label, action=None, tooltip=None, anim=None,
     )
 
 
+def _etat_animation(page):
+    """État d’animation partagé par tous les bandeaux d’une même page."""
+    etat = getattr(page, "_badges_anim", None)
+    if etat is None:
+        etat = {"t": 0.0, "page": page, "entrees": [], "lance": False}
+        setattr(page, "_badges_anim", etat)
+    return etat
+
+
 def _lancer_animation_pictos(page, anim):
     """Anime les pictos sans jamais déplacer les badges.
 
@@ -112,13 +122,14 @@ def bandeau_section(titre, sous_titre, badges=_LOGOS, etiquette="",
     tooltips = tooltips or {}
     anim = None
     if animer and isinstance(page, ft.Page):
-        anim = {"t": 0.0, "page": page, "entrees": []}
+        anim = _etat_animation(page)
     controles_badges = [
         _badge(icone, couleur, label, action=actions.get(label),
                tooltip=tooltips.get(label), anim=anim, index=i)
         for i, (icone, couleur, label) in enumerate(badges)
     ]
-    if anim is not None and anim["entrees"]:
+    if anim is not None and anim["entrees"] and not anim["lance"]:
+        anim["lance"] = True
         _lancer_animation_pictos(page, anim)
 
     colonne_titre = ft.Column([

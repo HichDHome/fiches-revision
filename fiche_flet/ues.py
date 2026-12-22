@@ -342,6 +342,7 @@ def construire(page, get_ue_courante, notifier, sur_changement=None):
             "Unités d’enseignement",
             "Organise tes notions, définitions et ressources par UE",
             badges=logos.BADGES_UE, etiquette="", badges_en_tete=True,
+            page=page, animer=True,
             actions={"UE": badge_ue, "Entrées": badge_entrees,
                      "Ressources": badge_ressources},
             tooltips={
