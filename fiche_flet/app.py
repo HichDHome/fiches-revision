@@ -278,17 +278,23 @@ def main(page: ft.Page):
 
     picker_docs = ft.FilePicker()
 
+    def maj_lbl_docs():
+        chemins = docs["chemins"]
+        n = len(chemins)
+        if not n:
+            lbl_docs.value = "Aucun document"
+            return
+        lbl_docs.value = (f"{n} document(s) : "
+                          + ", ".join(os.path.basename(p) for p in chemins[:3])
+                          + ("…" if n > 3 else ""))
+
     def docs_resultat(e):
         if e.files:
             docs["chemins"] = [f.path for f in e.files]
             _journal_extraction(
                 "documents choisis : "
                 + ", ".join(docs["chemins"]))
-            n = len(docs["chemins"])
-            lbl_docs.value = (f"{n} document(s) : "
-                              + ", ".join(os.path.basename(f.path)
-                                          for f in e.files[:3])
-                              + ("…" if n > 3 else ""))
+            maj_lbl_docs()
             rafraichir()
             lancer_vignettes()
 
@@ -303,6 +309,42 @@ def main(page: ft.Page):
             except Exception as ex:
                 statut(f"Ouverture impossible : {ex}", erreur=True)
         threading.Thread(target=travail, daemon=True).start()
+
+    def supprimer_document(chemin):
+        """Supprime le fichier source et retire sa miniature de la galerie."""
+        page.pop_dialog()
+        nom = os.path.basename(chemin)
+        try:
+            os.remove(chemin)
+        except FileNotFoundError:
+            pass
+        except OSError as ex:
+            statut(f"Suppression impossible : {ex}", erreur=True)
+            return
+        cible = os.path.normcase(os.path.abspath(chemin))
+        docs["chemins"] = [
+            p for p in docs["chemins"]
+            if os.path.normcase(os.path.abspath(p)) != cible]
+        maj_lbl_docs()
+        lancer_vignettes()
+        statut(f"Document « {nom} » supprimé.")
+
+    def demander_suppression_document(chemin):
+        nom = os.path.basename(chemin)
+        dlg = ft.AlertDialog(
+            modal=True,
+            title=ft.Text(f"Supprimer « {nom} » ?"),
+            content=ft.Text(
+                "Le fichier source sera supprimé. La fiche JSON et le DOCX "
+                "généré seront conservés.", width=460),
+            actions=[
+                ft.TextButton("Annuler",
+                              on_click=lambda e: page.pop_dialog()),
+                ft.FilledButton(
+                    "Supprimer", bgcolor=ft.Colors.RED_700,
+                    on_click=lambda e, p=chemin: supprimer_document(p)),
+            ])
+        page.show_dialog(dlg)
 
     def carte_vignette(chemin, png):
         """Miniature nommée d'un document ; double-clic pour l'ouvrir."""
@@ -320,8 +362,17 @@ def main(page: ft.Page):
             content=ft.Container(
                 content=ft.Column([
                     image,
-                    ft.Text(nom, size=12, text_align=ft.TextAlign.CENTER,
-                            max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
+                    ft.Row([
+                        ft.Text(nom, size=12, expand=True,
+                                text_align=ft.TextAlign.CENTER,
+                                max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
+                        ft.IconButton(
+                            icon=ft.Icons.DELETE_OUTLINED, icon_size=18,
+                            tooltip="Supprimer le document",
+                            icon_color=theme.DANGER,
+                            on_click=lambda e, p=chemin:
+                            demander_suppression_document(p)),
+                    ], spacing=0),
                 ], spacing=4,
                     horizontal_alignment=ft.CrossAxisAlignment.CENTER),
                 width=150, padding=6, bgcolor=theme.PANEL_HAUT,

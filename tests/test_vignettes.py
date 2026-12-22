@@ -100,6 +100,17 @@ def handler(c, name):
     return getattr(c, name, None) or c._values.get(name)
 
 
+def texte_de(c):
+    for cle in ("content", "text", "value"):
+        v = c._values.get(cle)
+        if isinstance(v, str):
+            return v
+        v = getattr(c, cle, None)
+        if isinstance(v, str):
+            return v
+    return ""
+
+
 def walk_all(c, predicate, out, seen=None):
     if seen is None:
         seen = set()
@@ -137,4 +148,34 @@ print("OK deux miniatures nommées avec double-clic")
 handler(detclics[0], "on_double_tap")(SimpleNamespace())
 assert ouverts == [pdf], ouverts
 print("OK double-clic ouvre le document sélectionné")
+
+# --- suppression d'un document depuis sa miniature ------------------------
+boutons_suppr = walk_all(
+    page.controls,
+    lambda c: isinstance(c, ft.IconButton)
+    and handler(c, "tooltip") == "Supprimer le document", [])
+assert len(boutons_suppr) == 2, len(boutons_suppr)
+handler(boutons_suppr[0], "on_click")(SimpleNamespace())
+assert page.stack and os.path.exists(pdf), "confirmation absente"
+dlg = page.stack[-1]
+btn_annuler = walk_all(dlg.actions, lambda c: texte_de(c) == "Annuler", [])[0]
+handler(btn_annuler, "on_click")(SimpleNamespace())
+assert not page.stack and os.path.exists(pdf), "annulation a supprimé le fichier"
+print("OK confirmation et annulation de la suppression")
+
+handler(boutons_suppr[0], "on_click")(SimpleNamespace())
+dlg = page.stack[-1]
+btn_suppr = walk_all(
+    dlg.actions,
+    lambda c: isinstance(c, ft.FilledButton) and texte_de(c) == "Supprimer",
+    [])[0]
+handler(btn_suppr, "on_click")(SimpleNamespace())
+assert not os.path.exists(pdf), "le fichier source n'a pas été supprimé"
+assert os.path.exists(txt), "l'autre document a été supprimé"
+restants = walk_all(
+    page.controls,
+    lambda c: isinstance(c, ft.GestureDetector)
+    and handler(c, "tooltip") == "Double-clic pour ouvrir et consulter", [])
+assert len(restants) == 1, len(restants)
+print("OK suppression du fichier source et de sa miniature")
 print("TOUS LES TESTS VIGNETTES SONT PASSÉS")
