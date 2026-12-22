@@ -475,9 +475,11 @@ class EditeurSections:
         threading.Thread(target=travail, daemon=True).start()
 
     def _montrer_suggestions(self, sec, i, terme, suggestions):
-        """Choix parmi les articles Wikipédia les plus pertinents."""
+        """Choix parmi les articles Wikipédia les plus pertinents, ou
+        collage direct d'un lien Wikipédia."""
         if self.page is None:
             return
+        import wikipedia_suggestions as ws
 
         def choisir(titre):
             def clic(e):
@@ -485,6 +487,20 @@ class EditeurSections:
                 self._charger_alternative(sec, i, terme, titre)
             return clic
 
+        def utiliser_lien():
+            titre = ws.titre_depuis_lien(f_lien.value)
+            if not titre:
+                if self.notifier:
+                    self.notifier("Colle un lien Wikipédia valide.",
+                                  erreur=True)
+                return
+            self.page.pop_dialog()
+            self._charger_alternative(sec, i, terme, titre)
+
+        f_lien = ft.TextField(
+            label="Lien Wikipédia (URL)",
+            hint_text="https://fr.wikipedia.org/wiki/…",
+            expand=True, on_submit=lambda e: utiliser_lien())
         tuiles = [
             ft.ListTile(
                 leading=ft.Icon(ft.Icons.ARTICLE_OUTLINED),
@@ -497,10 +513,14 @@ class EditeurSections:
         dlg = ft.AlertDialog(
             modal=True,
             title=ft.Text(f"Pas d'article exact pour « {terme} »"),
-            content=ft.Column(
-                [ft.Text("Articles Wikipédia les plus pertinents :",
-                         size=12, color=theme.GRIS_TEXTE)] + tuiles,
-                spacing=4, scroll=ft.ScrollMode.AUTO, width=560, height=360),
+            content=ft.Column([
+                ft.Row([f_lien, ft.FilledTonalButton(
+                    "Utiliser ce lien", icon=ft.Icons.LINK,
+                    on_click=lambda e: utiliser_lien())], spacing=8),
+                ft.Text("Ou choisis parmi les articles les plus pertinents :",
+                        size=12, color=theme.GRIS_TEXTE),
+                *tuiles,
+            ], spacing=6, scroll=ft.ScrollMode.AUTO, width=560, height=360),
             actions=[ft.TextButton(
                 "Annuler", on_click=lambda e: self.page.pop_dialog())])
         self.page.show_dialog(dlg)

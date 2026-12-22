@@ -43,6 +43,31 @@ def resume(titre):
     return (d.get("title") or titre, (d.get("extract") or "").strip())
 
 
+def titre_depuis_lien(texte):
+    """Extrait le titre d'un article à partir d'un lien Wikipédia.
+
+    Accepte les URL /wiki/Titre, /w/index.php?title=Titre, avec ou sans
+    https, et aussi un titre brut collé tel quel. Retourne "" si le lien
+    n'est pas exploitable.
+    """
+    t = (texte or "").strip()
+    if not t:
+        return ""
+    if "wikipedia.org" not in t.lower():
+        return t if "://" not in t else ""
+    if "://" not in t:
+        t = "https://" + t
+    try:
+        parsed = urllib.parse.urlparse(t)
+    except Exception:
+        return ""
+    if parsed.path.startswith("/wiki/"):
+        titre = parsed.path[len("/wiki/"):]
+    else:
+        titre = (urllib.parse.parse_qs(parsed.query).get("title") or [""])[0]
+    return urllib.parse.unquote(titre).replace("_", " ").strip()
+
+
 def rechercher_articles(terme, limite=5):
     """Articles Wikipédia les plus pertinents pour un terme introuvable.
 
