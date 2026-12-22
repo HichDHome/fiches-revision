@@ -120,9 +120,10 @@ def lire_json():
         return json.load(f)
 
 
-# 1. ouvrir la fiche depuis « Mes fiches »
-btn = walk_all(page.controls, lambda c: isinstance(c, (ft.FilledButton, ft.OutlinedButton))
-               and texte_de(c) == "Mes fiches", [])[0]
+# 1. ouvrir la fiche depuis le badge « Mes fiches » du bandeau
+btn = walk_all(page.controls, lambda c: isinstance(c, ft.Container)
+               and getattr(c, "tooltip", None)
+               == "Ouvrir, modifier ou supprimer une fiche", [])[0]
 clique(btn)
 dlg = page.stack[-1]
 tuiles = walk_all(dlg, lambda c: isinstance(c, ft.ListTile), [])
@@ -194,8 +195,9 @@ with open(JSON_STRUCT, "w", encoding="utf-8") as f:
              "numero": 2, "paragraphes": ["texte"]},
         ], "verso": []}, f, ensure_ascii=False)
 
-btn = walk_all(page.controls, lambda c: isinstance(c, (ft.FilledButton, ft.OutlinedButton))
-               and texte_de(c) == "Mes fiches", [])[0]
+btn = walk_all(page.controls, lambda c: isinstance(c, ft.Container)
+               and getattr(c, "tooltip", None)
+               == "Ouvrir, modifier ou supprimer une fiche", [])[0]
 clique(btn)
 dlg = page.stack[-1]
 tuiles = walk_all(dlg, lambda c: isinstance(c, ft.ListTile), [])

@@ -120,9 +120,10 @@ def titre_dialogue():
                 and c._values.get("size", 0) >= 18) or dlg.title
 
 
-# 1. ouvre « Mes fiches »
-btn = walk(page.controls, lambda c: isinstance(c, (ft.FilledButton, ft.OutlinedButton))
-           and texte_de(c) == "Mes fiches")
+# 1. ouvre « Mes fiches » via le badge du bandeau Fiche
+btn = walk(page.controls, lambda c: isinstance(c, ft.Container)
+           and getattr(c, "tooltip", None)
+           == "Ouvrir, modifier ou supprimer une fiche")
 clique(btn)
 dlg = page.stack[-1]
 tuiles = [c for c in dlg.content.controls if isinstance(c, ft.ListTile)]

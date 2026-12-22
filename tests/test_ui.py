@@ -45,10 +45,13 @@ def parcourt(c, trouve):
         content = getattr(c, "content", None)
         if not txt and isinstance(content, str):
             txt = content
+        if not txt and isinstance(c, ft.Text):
+            txt = getattr(c, "value", None)
         if txt and any(k in str(txt) for k in
                        ("Scanner", "Enregistrer", "Mettre en page", "QCM",
                         "Nettoyer les entrées indésirables", "Base psychologie",
-                        "Notions acquises", "Exporter en PDF", "Aperçu")):
+                        "Notions acquises", "Exporter en PDF", "Aperçu",
+                        "PDF", "DOCX")):
             trouve.append(str(txt))
         parcourt(content, trouve)
         for sub in getattr(c, "controls", None) or []:
@@ -61,7 +64,7 @@ def parcourt(c, trouve):
 trouve = []
 parcourt(page.controls, trouve)
 print("BOUTONS SCAN:", trouve)
-assert any("Scanner avec Wikipédia" in t for t in trouve), "bouton fiche absent"
+assert any(t == "Scanner" for t in trouve), "badge Scanner absent"
 assert any("Scanner mes fiches" in t for t in trouve), "bouton encyclo absent"
 assert any("Mettre en page" in t for t in trouve), "bouton mise en page absent"
 assert sum("Enregistrer" in t for t in trouve) >= 2, \
@@ -73,8 +76,7 @@ assert any("Base psychologie" in t for t in trouve), \
     "bouton d’injection de la base psychologie absent"
 assert any("Notions acquises" in t for t in trouve), \
     "tableau des notions acquises absent"
-assert any("Exporter en PDF" in t for t in trouve), \
-    "bouton d’export PDF absent"
+assert any(t == "PDF" for t in trouve), "badge PDF absent"
 
 
 def texte_controle(c):
@@ -118,7 +120,8 @@ badges_cliques = [
     if isinstance(c, ft.Container) and c.width == 110 and c.height == 72
     and (getattr(c, "on_click", None) or c._values.get("on_click"))
 ]
-assert len(badges_cliques) == 11, len(badges_cliques)
+# 9 badges Fiche + 5 Encyclo + 3 UE, tous cliquables
+assert len(badges_cliques) == 17, len(badges_cliques)
 clics = []
 badge_clic = logos._badge(
     ft.Icons.SCHOOL, "#FF00C989", "Test",

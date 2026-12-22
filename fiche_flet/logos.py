@@ -29,7 +29,13 @@ _LOGOS = (
 BADGES_FICHE = (
     (ft.Icons.DESCRIPTION_OUTLINED, "#FF6C5CE7", "Fiche"),
     (ft.Icons.AUTO_AWESOME, "#FFFFB020", "Extraction"),
-    (ft.Icons.PRINT, "#FF00A8E8", "PDF"),
+    (ft.Icons.PICTURE_AS_PDF, "#FF00A8E8", "PDF"),
+    (ft.Icons.PRINT, "#FF00C989", "DOCX"),
+    (ft.Icons.FOLDER_OPEN, "#FF7C8BFF", "Mes fiches"),
+    (ft.Icons.SETTINGS, "#FFFF5C8A", "Réglages"),
+    (ft.Icons.SAVE, "#FF3FBF8F", "Enregistrer"),
+    (ft.Icons.AUTO_FIX_HIGH, "#FFFF9F43", "Compléter"),
+    (ft.Icons.MANAGE_SEARCH, "#FF54A0FF", "Scanner"),
 )
 
 BADGES_UE = (

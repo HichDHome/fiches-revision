@@ -970,53 +970,7 @@ def main(page: ft.Page):
             return
         threading.Thread(target=scanner_travail, daemon=True).start()
 
-    boutons = ft.Column([
-        ft.Row([
-            ft.OutlinedButton(
-                "Mes fiches", icon=ft.Icons.FOLDER_OPEN,
-                style=theme.style_bouton_contour(), on_click=ouvrir_mes_fiches),
-            ft.OutlinedButton(
-                "Personnalisation", icon=ft.Icons.SETTINGS,
-                style=theme.style_bouton_contour(),
-                tooltip="Nom de l’application et icône (boutons d’option)",
-                on_click=lambda e: personnalisation.dialogue_personnalisation(
-                    page, sur_enregistrement=rafraichir_titre)),
-            ft.OutlinedButton(
-                "Enregistrer", icon=ft.Icons.SAVE,
-                style=theme.style_bouton_contour(), on_click=enregistrer),
-            ft.OutlinedButton(
-                "JSON (avancé)", icon=ft.Icons.DATA_OBJECT,
-                style=theme.style_bouton_contour(),
-                tooltip="Éditer le JSON brut de la fiche",
-                on_click=lambda e: ouvrir_json_avance()),
-            ft.FilledTonalButton(
-                "Compléter la fiche", icon=ft.Icons.AUTO_AWESOME,
-                style=theme.style_bouton_secondaire(),
-                tooltip="Cases vides : d'abord ton Encyclo, ensuite Wikipédia",
-                on_click=completer_wiki),
-            ft.FilledTonalButton(
-                "Scanner avec Wikipédia", icon=ft.Icons.MANAGE_SEARCH,
-                style=theme.style_bouton_secondaire(),
-                tooltip="Scanne les définitions et explications de la fiche "
-                        "et produit de la data dans l'Encyclo",
-                on_click=scanner),
-            ft.FilledTonalButton(
-                "Exporter en PDF", icon=ft.Icons.PICTURE_AS_PDF,
-                style=theme.style_bouton_secondaire(),
-                tooltip="Génère le .docx à jour, puis le convertit en PDF",
-                on_click=lambda e: generer(avec_pdf=True)),
-        ], spacing=8, wrap=True, run_spacing=8),
-        ft.FilledButton(
-            "Générer le .docx", icon=ft.Icons.PRINT,
-            style=theme.style_bouton_primaire(), expand=True, on_click=generer),
-    ], spacing=8, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
-
     lbl_sauvegarde = ft.Text("", size=11, color=theme.MUTED)
-    barre_actions = ft.Container(
-        content=ft.Column([boutons, lbl_sauvegarde], spacing=6),
-        bgcolor=theme.PANEL, border_radius=theme.RAYON_CARTE,
-        border=theme.bordure(1, theme.LIGNE), padding=14,
-        shadow=theme.OMBRE_CARTE_SOMBRE)
 
     carte_form = ft.Container(
         content=ft.Column([
@@ -1093,15 +1047,34 @@ def main(page: ft.Page):
         "Documents, extraction et aperçu fidèle au Word",
         badges=logos.BADGES_FICHE, etiquette="FICHE  ·  EXTRACTION  ·  EXPORT",
         page=page, animer=True,
-        actions={"Fiche": badge_fiche, "Extraction": choisir_documents,
-                 "PDF": badge_pdf},
-        tooltips={"Fiche": "Modifier le titre et le contenu de la fiche",
-                  "Extraction": "Choisir des documents de cours à extraire",
-                  "PDF": "Générer le DOCX puis l’exporter en PDF"})
+        actions={
+            "Fiche": badge_fiche,
+            "Extraction": choisir_documents,
+            "PDF": badge_pdf,
+            "DOCX": generer,
+            "Mes fiches": ouvrir_mes_fiches,
+            "Réglages": lambda e:
+                personnalisation.dialogue_personnalisation(
+                    page, sur_enregistrement=rafraichir_titre),
+            "Enregistrer": lambda e: enregistrer(),
+            "Compléter": completer_wiki,
+            "Scanner": scanner,
+        },
+        tooltips={
+            "Fiche": "Modifier le titre et le contenu de la fiche",
+            "Extraction": "Choisir des documents de cours à extraire",
+            "PDF": "Générer le DOCX puis l’exporter en PDF",
+            "DOCX": "Générer la fiche .docx",
+            "Mes fiches": "Ouvrir, modifier ou supprimer une fiche",
+            "Réglages": "Nom de l’application et icône",
+            "Enregistrer": "Enregistrer la fiche en .docx et .json",
+            "Compléter": "Cases vides : d’abord ton Encyclo, ensuite Wikipédia",
+            "Scanner": "Scanner les définitions et explications de la fiche",
+        })
     conteneur_fiche = ft.Container(
         content=ft.Column([
             bandeau_fiche,
-            barre_actions,
+            lbl_sauvegarde,
             ft.ResponsiveRow([
                 ft.Container(content=carte_form,
                              col={"xs": 10, "md": 10, "lg": 4}),
