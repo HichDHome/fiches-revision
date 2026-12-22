@@ -101,7 +101,8 @@ def main(page: ft.Page):
     # ------------------------------------------------------------ aperçu
     panneau_apercu = ft.Column(expand=True, scroll=ft.ScrollMode.AUTO)
 
-    def rafraichir(_=None):
+    def synchroniser():
+        """Recopie les champs du formulaire dans la fiche en mémoire."""
         d = etat["data"]
         d["titre"] = f_titre.value or ""
         d["sous_titre"] = f_sous_titre.value or ""
@@ -110,6 +111,10 @@ def main(page: ft.Page):
             d.setdefault("meta", {})["N° CM / Séance"] = f_numero.value.strip()
         elif d.get("meta"):
             d["meta"].pop("N° CM / Séance", None)
+
+    def rafraichir(_=None):
+        synchroniser()
+        d = etat["data"]
         if not d.get("recto") and not d.get("verso") and not d.get("titre"):
             panneau_apercu.controls = [ft.Container(
                 content=ft.Column([
@@ -133,16 +138,66 @@ def main(page: ft.Page):
         page.show_dialog(ft.SnackBar(ft.Text(msg),
                               bgcolor=ft.Colors.RED_700 if erreur else None))
 
+    # --------------------------------------- sauvegarde auto + aperçu fluide
+    # Chaque modification est écrite immédiatement dans le JSON de la
+    # fiche (silencieusement) ; l'aperçu, plus coûteux à reconstruire, est
+    # actualisé avec un léger délai pour rester fluide pendant la saisie.
+    apercu_timer = {"t": None}
+
+    def calculer_chemin():
+        dossier = _dossier_fiches()
+        os.makedirs(dossier, exist_ok=True)
+        base = (etat["data"].get("titre") or "").strip()
+        base = "".join(c if c.isalnum() or c in " -_" else "_"
+                       for c in base).strip(" _")[:60] or "ma_fiche"
+        return os.path.join(dossier, base + ".json")
+
+    def ecrire_json(chemin=None):
+        """Écrit la fiche courante ; sans chemin, réutilise celui de la
+        fiche ouverte (ou en crée un si elle n'en a pas encore)."""
+        if chemin is None:
+            chemin = etat["chemin_json"] or calculer_chemin()
+        with open(chemin, "w", encoding="utf-8") as f:
+            json.dump(etat["data"], f, ensure_ascii=False, indent=2)
+        etat["chemin_json"] = chemin
+        return chemin
+
+    def sauvegarde_auto():
+        """Enregistrement automatique silencieux de la fiche ouverte."""
+        d = etat["data"]
+        if not (d.get("recto") or d.get("verso")) and not etat["chemin_json"]:
+            return          # fiche jamais créée : ne pas écrire de vide
+        try:
+            ecrire_json()
+            _journal_extraction("sauvegarde auto : "
+                                + os.path.basename(etat["chemin_json"]))
+        except Exception as ex:
+            _journal_extraction(f"ERREUR sauvegarde auto : {ex}")
+
+    def planifier_apercu():
+        if apercu_timer["t"] is not None:
+            apercu_timer["t"].cancel()
+        t = threading.Timer(0.35, rafraichir)
+        t.daemon = True
+        apercu_timer["t"] = t
+        t.start()
+
+    def modification(_=None):
+        """Appelé à chaque édition : synchro + sauvegarde auto + aperçu."""
+        synchroniser()
+        sauvegarde_auto()
+        planifier_apercu()
+
     # ---------------------------------------------------------- formulaire
-    f_titre = ft.TextField(label="Titre", expand=True, on_change=rafraichir)
+    f_titre = ft.TextField(label="Titre", expand=True, on_change=modification)
     f_sous_titre = ft.TextField(label="Sous-titre", expand=True,
-                                on_change=rafraichir)
+                                on_change=modification)
     f_numero = ft.TextField(label="N° CM / Séance", width=180,
-                            on_change=rafraichir)
+                            on_change=modification)
     f_ue = ft.Dropdown(label="UE",
                        options=[ft.dropdown.Option(u) for u in _ues()],
                        value=("Général" if "Général" in _ues() else ""), width=280,
-                       on_select=rafraichir)
+                       on_select=modification)
 
     # ---------------------------------------------------------- documents
     docs = {"chemins": []}
@@ -221,6 +276,7 @@ def main(page: ft.Page):
             barre.visible = False
             ed.rebuild()
             rafraichir()
+            sauvegarde_auto()   # la fiche extraite est enregistrée
         except Exception as ex:
             _journal_extraction(f"ERREUR extraction : {ex}")
             lbl_travail.value = f"Erreur d'extraction : {ex}"
@@ -457,17 +513,10 @@ def main(page: ft.Page):
         """Écrit la fiche dans le dossier des fiches, sans rien demander.
         Le JSON est créé automatiquement derrière le .docx."""
         rafraichir()
-        dossier = _dossier_fiches()
-        os.makedirs(dossier, exist_ok=True)
-        base = (etat["data"].get("titre") or "").strip()
-        base = "".join(c if c.isalnum() or c in " -_" else "_"
-                       for c in base).strip(" _")[:60] or "ma_fiche"
-        chemin = os.path.join(dossier, base + ".json")
-        with open(chemin, "w", encoding="utf-8") as f:
-            json.dump(etat["data"], f, ensure_ascii=False, indent=2)
-        etat["chemin_json"] = chemin
+        chemin = ecrire_json(calculer_chemin())
         if not discret:
-            statut(f"Fiche enregistrée dans tes fiches : {base}")
+            statut("Fiche enregistrée dans tes fiches : "
+                   + os.path.splitext(os.path.basename(chemin))[0])
 
     # générer le .docx (réutilise generateur_docx + memoire, comme l'appli Tk)
     def generer_travail(sortie):
@@ -494,8 +543,8 @@ def main(page: ft.Page):
     from . import editeur
     ed = editeur.EditeurSections(
         get_data=lambda: etat["data"],
-        on_contenu=rafraichir,
-        on_structure=rafraichir,
+        on_contenu=modification,
+        on_structure=modification,
         page=page, notifier=statut)
 
     def ajouter_section(face):
@@ -532,6 +581,7 @@ def main(page: ft.Page):
                 etat["data"], progression, avec_sources=True)
             ed.rebuild()
             rafraichir()
+            sauvegarde_auto()   # les définitions complétées sont enregistrées
             notifier_changement()   # définitions injectées dans l'Encyclo
             msg = (f"Complétion : {completes} entrées — "
                    f"Encyclo : {sources['encyclo']}, "
