@@ -331,7 +331,19 @@ def main(page: ft.Page):
 
     def docs_resultat(e):
         if e.files:
-            docs["chemins"] = [f.path for f in e.files]
+            # En mode web, FilePickerFile.path peut être None : on ne garde
+            # que les fichiers avec un chemin exploitable.
+            fichiers = [f for f in e.files if getattr(f, "path", None)]
+            if not fichiers:
+                statut("Ces fichiers n’ont pas de chemin exploitable dans ce "
+                       "mode d’ouverture.", erreur=True)
+                return
+            chemins = [f.path for f in fichiers]
+            if len(chemins) > 4:
+                chemins = chemins[:4]
+                statut("Tu peux charger jusqu’à 4 documents : les 4 premiers "
+                       "ont été gardés.", erreur=True)
+            docs["chemins"] = chemins
             _journal_extraction(
                 "documents choisis : "
                 + ", ".join(docs["chemins"]))
@@ -343,12 +355,18 @@ def main(page: ft.Page):
     page.services.append(picker_docs)
 
     def choisir_documents(_=None):
-        """Ouvre le sélecteur de documents, aussi depuis le badge Extraction."""
-        picker_docs.pick_files(
-            dialog_title="Choisir des documents de cours",
-            file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["pdf", "docx", "doc", "one", "txt", "md"],
-            allow_multiple=True)
+        """Ouvre le sélecteur de documents, aussi depuis le badge Extraction.
+
+        `pick_files` est asynchrone dans Flet 1.x : il doit être awaité dans
+        une tâche de la page, sinon il ne s'ouvre jamais.
+        """
+        async def ouvrir():
+            await picker_docs.pick_files(
+                dialog_title="Choisir des documents de cours",
+                file_type=ft.FilePickerFileType.CUSTOM,
+                allowed_extensions=["pdf", "docx", "doc", "one", "txt", "md"],
+                allow_multiple=True)
+        page.run_task(ouvrir)
 
     def ouvrir_document(chemin):
         """Ouvre le document avec l'application par défaut (consultation)."""
@@ -545,7 +563,12 @@ def main(page: ft.Page):
             ft.Row([ft.FilledTonalButton(
                 "Choisir des documents…", icon=ft.Icons.UPLOAD_FILE,
                 style=theme.style_bouton_contour(), expand=True,
-                on_click=choisir_documents)]),
+                action=ft.PickFiles(
+                    picker_docs,
+                    dialog_title="Choisir des documents de cours",
+                    file_type=ft.FilePickerFileType.CUSTOM,
+                    allowed_extensions=["pdf", "docx", "doc", "one", "txt", "md"],
+                    allow_multiple=True))]),
             ft.Row([btn_extraire]),
             barre,
             lbl_travail,
