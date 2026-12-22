@@ -100,26 +100,29 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
             ft.Row([
                 ft.Icon(ft.Icons.PUBLIC, color=theme.ACCENT),
                 ft.Text("Recherche Wikipédia", size=15,
-                        weight=ft.FontWeight.BOLD, expand=True),
+                        weight=ft.FontWeight.BOLD),
             ], spacing=8),
-            ft.Row([f_recherche,
-                    ft.FilledButton("Rechercher", icon=ft.Icons.SEARCH,
-                                    style=theme.STYLE_BOUTON,
-                                    on_click=lancer_recherche)]),
+            f_recherche,
+            ft.FilledButton(
+                "Rechercher", icon=ft.Icons.SEARCH,
+                style=theme.style_bouton_secondaire(), expand=True,
+                on_click=lancer_recherche),
             barre_rech, lbl_rech,
-            ft.Divider(color=theme.LIGNE),
+            ft.Container(height=1, bgcolor=theme.hexc(theme.LIGNE)),
             resultats,
-        ], spacing=10, expand=True),
-        bgcolor=theme.PANEL, border_radius=18,
+        ], spacing=10, expand=True,
+           horizontal_alignment=ft.CrossAxisAlignment.STRETCH),
+        bgcolor=theme.PANEL, border_radius=theme.RAYON_CARTE,
         border=theme.bordure(1, theme.LIGNE),
-        padding=18, shadow=theme.OMBRE_CARTE_SOMBRE)
+        padding=18, min_height=theme.HAUTEUR_MIN_CARTE,
+        shadow=theme.OMBRE_CARTE_SOMBRE)
 
     # ---------------------------------------------------------- glossaire
     stats = ft.Row(spacing=10, wrap=True, run_spacing=8)
     f_filtre = ft.TextField(label="Filtrer le glossaire", expand=True,
                             on_change=lambda e: maj_liste_glossaire())
     f_ue_qcm = ft.Dropdown(
-        label="UE du QCM", value="Toutes les UE", width=190,
+        label="UE du QCM", value="Toutes les UE", width=260, text_size=13,
         options=[ft.dropdown.Option("Toutes les UE")])
     liste_glossaire = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO,
                                 expand=True)
@@ -439,17 +442,19 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
     lbl_selection = ft.Text("", size=11, color=theme.MUTED)
     btn_supprimer = ft.TextButton(
         "Supprimer la sélection", icon=ft.Icons.DELETE_OUTLINED,
+        style=theme.style_bouton_texte(),
         on_click=lambda e: confirmer_suppression(dict(selection)))
     btn_nettoyer = ft.TextButton(
         "Nettoyer les entrées vides", icon=ft.Icons.CLEANING_SERVICES,
-        on_click=lambda e: nettoyer_vides())
+        style=theme.style_bouton_texte(), on_click=lambda e: nettoyer_vides())
     btn_nettoyer_indesirables = ft.TextButton(
         "Nettoyer les entrées indésirables",
-        icon=ft.Icons.FACT_CHECK,
+        icon=ft.Icons.FACT_CHECK, style=theme.style_bouton_texte(),
         tooltip="Scanne tout le glossaire et propose une confirmation une par une",
         on_click=lambda e: nettoyer_indesirables())
     barre_gestion = ft.Row([
-        ft.TextButton("Tout sélectionner / rien", on_click=basculer_tout),
+        ft.TextButton("Tout sélectionner / rien",
+                      style=theme.style_bouton_texte(), on_click=basculer_tout),
         btn_supprimer, btn_nettoyer, btn_nettoyer_indesirables,
         lbl_selection,
     ], spacing=4, wrap=True, run_spacing=4)
@@ -466,7 +471,7 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
         barre_scan = ft.ProgressBar(visible=False)
         btn_scan = ft.FilledTonalButton(
             "Scanner mes fiches avec Wikipédia", icon=ft.Icons.MANAGE_SEARCH,
-            style=theme.STYLE_BOUTON,
+            style=theme.style_bouton_secondaire(),
             tooltip="Scanne les définitions et explications de toutes tes "
                     "fiches et produit de la data dans le glossaire",
             on_click=lambda e: lancer_scan())
@@ -575,13 +580,20 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
                 ft.Text("Glossaire appris (Encyclo)", size=15,
                         weight=ft.FontWeight.BOLD),
                 f_ue_qcm,
+            ], spacing=8, wrap=True, run_spacing=8,
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+            ft.Row([
                 ft.TextButton(
                     "Base psychologie", icon=ft.Icons.MENU_BOOK_OUTLINED,
+                    style=theme.style_bouton_texte(),
                     tooltip="Ajoute les notions de départ sans remplacer "
                             "tes entrées existantes",
                     on_click=injecter_base_psychologie),
-                ft.TextButton("Notions acquises", on_click=montrer_progression),
-                ft.FilledTonalButton("Réviser (QCM)", on_click=lancer_qcm),
+                ft.TextButton("Notions acquises", on_click=montrer_progression,
+                              style=theme.style_bouton_texte()),
+                ft.FilledTonalButton(
+                    "Réviser (QCM)", on_click=lancer_qcm,
+                    style=theme.style_bouton_secondaire()),
                 ft.IconButton(icon=ft.Icons.REFRESH,
                               tooltip="Actualiser",
                               on_click=lambda e: rafraichir_glossaire()),
@@ -590,12 +602,14 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
             f_filtre,
             barre_gestion,
             *scan_controls,
-            ft.Divider(color=theme.LIGNE),
+            ft.Container(height=1, bgcolor=theme.hexc(theme.LIGNE)),
             liste_glossaire,
-        ], spacing=10, expand=True),
-        bgcolor=theme.PANEL, border_radius=18,
+        ], spacing=10, expand=True,
+           horizontal_alignment=ft.CrossAxisAlignment.STRETCH),
+        bgcolor=theme.PANEL, border_radius=theme.RAYON_CARTE,
         border=theme.bordure(1, theme.LIGNE),
-        padding=18, shadow=theme.OMBRE_CARTE_SOMBRE, expand=True)
+        padding=18, min_height=theme.HAUTEUR_MIN_CARTE,
+        shadow=theme.OMBRE_CARTE_SOMBRE, expand=True)
 
     # rafraîchit au premier affichage
     rafraichir_glossaire()
@@ -605,10 +619,12 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
         bandeau,
         ft.ResponsiveRow([
             ft.Container(content=carte_recherche,
-                         col={"xs": 10, "md": 5, "lg": 4}),
+                         col={"xs": 10, "md": 10, "lg": 4}),
             ft.Container(content=carte_glossaire,
-                         col={"xs": 10, "md": 5, "lg": 6}),
-        ], columns=10, spacing=16, expand=True,
+                         col={"xs": 10, "md": 10, "lg": 6}),
+        ], columns=10, spacing=theme.ESPACEMENT_GRILLE,
+           run_spacing=theme.ESPACEMENT_GRILLE, expand=True,
            vertical_alignment=ft.CrossAxisAlignment.START),
-    ], spacing=16, expand=True)
+    ], spacing=theme.ESPACEMENT_GRILLE, expand=True,
+       horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
     return vue, rafraichir_glossaire

@@ -9,6 +9,8 @@ vues : **Fiche**, **Encyclo**, **UE**. L’aperçu de la fiche reste un rendu
 
 ## Fonctionnalités
 
+- **Identité visuelle unifiée** : bandeaux dégradés partagés, badges lisibles,
+  cartes harmonisées et hiérarchie de boutons commune aux vues Fiche, Encyclo et UE.
 - Extraction de plusieurs documents (PDF, Word, OneNote, texte), avec
   **miniatures nommées** et **double-clic pour ouvrir** le document.
 - Éditeur de catégories : titre, couleur du bandeau, type, face, numéro,

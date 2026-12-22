@@ -13,7 +13,7 @@ import threading
 
 import flet as ft
 
-from . import theme
+from . import logos, theme
 
 TYPES = [("definition", "Définition"), ("concept", "Concept"),
          ("auteur", "Auteur")]
@@ -66,12 +66,14 @@ def construire(page, get_ue_courante, notifier, sur_changement=None):
                             color=theme.MUTED),
                     ft.IconButton(
                         icon=ft.Icons.DELETE_OUTLINED, icon_size=18,
+                        icon_color=theme.MUTED,
                         tooltip="Supprimer cette UE",
                         on_click=lambda e, n_nom=nom: supprimer_ue(n_nom)),
                 ], spacing=4),
-                bgcolor=("#FFE8ECFD" if actif else
-                         theme.PANEL_HAUT),
-                border_radius=12, padding=ft.Padding(6, 2, 6, 2),
+                bgcolor=("#FF353B63" if actif else theme.PANEL_HAUT),
+                border=theme.bordure(
+                    1, theme.ACCENT if actif else theme.LIGNE),
+                border_radius=12, padding=ft.Padding(8, 4, 8, 4),
                 on_click=lambda e, n_nom=nom: selecteur_ue(n_nom)))
         liste_ues.controls = cartes
 
@@ -117,24 +119,27 @@ def construire(page, get_ue_courante, notifier, sur_changement=None):
                     weight=ft.FontWeight.BOLD),
             ft.Row([f_nouvelle_ue,
                     ft.FilledButton("Ajouter", icon=ft.Icons.ADD,
-                                    style=theme.STYLE_BOUTON,
+                                    style=theme.style_bouton_secondaire(),
                                     on_click=ajouter_ue)]),
-            ft.Divider(),
+            ft.Container(height=1, bgcolor=theme.hexc(theme.LIGNE)),
             liste_ues,
         ], spacing=10, expand=True),
-        bgcolor=theme.PANEL, border_radius=16,
-        padding=18, shadow=theme.OMBRE_CARTE_SOMBRE)
+        bgcolor=theme.PANEL, border_radius=theme.RAYON_CARTE,
+        border=theme.bordure(1, theme.LIGNE),
+        padding=18, min_height=theme.HAUTEUR_MIN_CARTE,
+        shadow=theme.OMBRE_CARTE_SOMBRE)
 
     # ---------------------------------------------------- entrées de l'UE
     f_type = ft.Dropdown(
         value="definition",
-        options=[ft.dropdown.Option(v, l) for v, l in TYPES], width=150)
+        options=[ft.dropdown.Option(v, l) for v, l in TYPES], width=210)
     f_terme = ft.TextField(label="Terme / nom", expand=True)
-    f_detail = ft.TextField(label="Détail / définition / apport", expand=True,
-                            multiline=True, min_lines=2)
+    f_detail = ft.TextField(label="Détail / définition / apport",
+                            expand=True, multiline=True, min_lines=2,
+                            height=70)
     liste_entrees = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO,
                               expand=True)
-    lbl_ue_entrees = ft.Text("", size=13, weight=ft.FontWeight.BOLD)
+    lbl_ue_entrees = ft.Text("", size=16, weight=ft.FontWeight.BOLD)
 
     def carte_entree(cle, nom, type_r, detail, occurrences=None, ue=None):
         """Une entrée avec reclassement (dropdown d'UE) et suppression."""
@@ -145,14 +150,14 @@ def construire(page, get_ue_courante, notifier, sur_changement=None):
         return ft.Container(
             content=ft.Column([
                 ft.Row([
-                    ft.Text(nom, size=13, weight=ft.FontWeight.BOLD,
-                            expand=True),
+                    ft.Text(nom, size=13, weight=ft.FontWeight.BOLD),
                     cible,
                     ft.IconButton(
                         icon=ft.Icons.DELETE_OUTLINED, icon_size=18,
+                        icon_color=theme.MUTED,
                         tooltip="Supprimer l'entrée",
                         on_click=lambda e: supprimer(cle, type_r)),
-                ], spacing=6),
+                ], spacing=6, wrap=True, run_spacing=6),
                 ft.Text(detail or "(sans détail)", size=12,
                         color=theme.MUTED if not detail else None,
                         selectable=True),
@@ -278,22 +283,27 @@ def construire(page, get_ue_courante, notifier, sur_changement=None):
                            spacing=8),
                     f_detail,
                     ft.Row([
-                        ft.FilledButton("Injecter", icon=ft.Icons.ADD,
-                                        style=theme.STYLE_BOUTON,
-                                        on_click=injecter),
-                        ft.TextButton("Préremplir depuis Wikipédia",
-                                      icon=ft.Icons.PUBLIC,
-                                      on_click=preremplir_wiki),
-                    ], spacing=8),
+                        ft.FilledButton(
+                            "Injecter", icon=ft.Icons.ADD,
+                            style=theme.style_bouton_primaire(),
+                            on_click=injecter),
+                        ft.OutlinedButton(
+                            "Préremplir depuis Wikipédia", icon=ft.Icons.PUBLIC,
+                            style=theme.style_bouton_contour(),
+                            on_click=preremplir_wiki),
+                    ], spacing=8, wrap=True, run_spacing=8),
                     lbl_prempl,
-                ], spacing=8),
+                ], spacing=6),
                 bgcolor=theme.PANEL_HAUT,
-                border_radius=12, padding=12),
-            ft.Divider(),
+                border=theme.bordure(1, theme.LIGNE),
+                border_radius=14, padding=12),
+            ft.Container(height=1, bgcolor=theme.hexc(theme.LIGNE)),
             liste_entrees,
         ], spacing=10, expand=True),
-        bgcolor=theme.PANEL, border_radius=16,
-        padding=18, shadow=theme.OMBRE_CARTE_SOMBRE, expand=True)
+        bgcolor=theme.PANEL, border_radius=theme.RAYON_CARTE,
+        border=theme.bordure(1, theme.LIGNE),
+        padding=18, min_height=theme.HAUTEUR_MIN_CARTE,
+        shadow=theme.OMBRE_CARTE_SOMBRE, expand=True)
 
     def rafraichir():
         maj_ues()
@@ -301,9 +311,18 @@ def construire(page, get_ue_courante, notifier, sur_changement=None):
         page.update()
 
     rafraichir()
-    vue = ft.ResponsiveRow([
-        ft.Container(content=carte_ues, col={"xs": 10, "md": 5, "lg": 4}),
-        ft.Container(content=carte_entrees, col={"xs": 10, "md": 5, "lg": 6}),
-    ], columns=10, spacing=16, expand=True,
+    grille = ft.ResponsiveRow([
+        ft.Container(content=carte_ues, col={"xs": 10, "md": 10, "lg": 4}),
+        ft.Container(content=carte_entrees, col={"xs": 10, "md": 10, "lg": 6}),
+    ], columns=10, spacing=theme.ESPACEMENT_GRILLE,
+       run_spacing=theme.ESPACEMENT_GRILLE, expand=True,
        vertical_alignment=ft.CrossAxisAlignment.START)
+    vue = ft.Column([
+        logos.bandeau_section(
+            "Unités d’enseignement",
+            "Organise tes notions, définitions et ressources par UE",
+            badges=logos.BADGES_UE, etiquette="", badges_en_tete=True),
+        grille,
+    ], spacing=theme.ESPACEMENT_GRILLE, expand=True,
+       horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
     return vue, rafraichir

@@ -109,6 +109,10 @@ def walk_controles(c, out, seen=None):
 
 tous_controles = []
 walk_controles(page.controls, tous_controles)
+textes_vues = {texte_controle(c) for c in tous_controles
+               if isinstance(c, ft.Text)}
+assert {"Fiche de révision", "Encyclo psychologie",
+        "Unités d’enseignement"} <= textes_vues
 # Régression Flet : ces deux expansions masquaient tout le contenu Encyclo.
 titre_glossaire = next(
     c for c in tous_controles
@@ -122,7 +126,7 @@ lignes_apercu = [
     c for c in tous_controles
     if isinstance(c, ft.Row) and any(
         isinstance(sub, ft.Text)
-        and "Aperçu (rendu Word" in texte_controle(sub)
+        and "Aperçu Word" in texte_controle(sub)
         for sub in (c.controls or []))
 ]
 assert len(lignes_apercu) == 1, len(lignes_apercu)

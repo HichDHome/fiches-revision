@@ -16,7 +16,7 @@ import time
 
 import flet as ft
 
-from . import apercu, theme
+from . import apercu, logos, theme
 
 try:
     import parametres
@@ -495,7 +495,7 @@ def main(page: ft.Page):
 
     btn_extraire = ft.FilledButton(
         "Extraire et remplir la fiche", icon=ft.Icons.AUTO_AWESOME,
-        style=theme.STYLE_BOUTON, expand=True, on_click=extraire)
+        style=theme.style_bouton_primaire(), expand=True, on_click=extraire)
 
     carte_docs = ft.Container(
         content=ft.Column([
@@ -514,7 +514,7 @@ def main(page: ft.Page):
             ], spacing=10),
             ft.Row([ft.FilledTonalButton(
                 "Choisir des documents…", icon=ft.Icons.UPLOAD_FILE,
-                style=theme.STYLE_BOUTON, expand=True,
+                style=theme.style_bouton_contour(), expand=True,
                 action=ft.PickFiles(
                     picker_docs,
                     dialog_title="Choisir des documents de cours",
@@ -526,7 +526,8 @@ def main(page: ft.Page):
             barre,
             lbl_travail,
         ], spacing=10),
-        bgcolor=theme.PANEL, border_radius=16, padding=14,
+        bgcolor=theme.PANEL, border_radius=theme.RAYON_CARTE,
+        border=theme.bordure(1, theme.LIGNE), padding=18,
         shadow=theme.OMBRE_CARTE_SOMBRE)
 
     # ------------------------------------------------------- fiches
@@ -783,14 +784,17 @@ def main(page: ft.Page):
         content=ft.Column([
             ft.Row([
                 ft.Text("Sections de la fiche", weight=ft.FontWeight.BOLD),
-                ft.TextButton("＋ Recto",
-                              on_click=lambda e: ajouter_section("recto")),
-                ft.TextButton("＋ Verso",
-                              on_click=lambda e: ajouter_section("verso")),
+                ft.TextButton(
+                    "＋ Recto", style=theme.style_bouton_texte(),
+                    on_click=lambda e: ajouter_section("recto")),
+                ft.TextButton(
+                    "＋ Verso", style=theme.style_bouton_texte(),
+                    on_click=lambda e: ajouter_section("verso")),
             ], spacing=4),
             ed.construire(),
         ], spacing=8),
-        bgcolor=theme.PANEL, border_radius=16, padding=14,
+        bgcolor=theme.PANEL, border_radius=theme.RAYON_CARTE,
+        border=theme.bordure(1, theme.LIGNE), padding=18,
         shadow=theme.OMBRE_CARTE_SOMBRE)
 
     # ------------------------------------- complétion Wikipédia (partagée)
@@ -869,37 +873,41 @@ def main(page: ft.Page):
             return
         threading.Thread(target=scanner_travail, daemon=True).start()
 
-    boutons = ft.Row([
-        ft.OutlinedButton("Mes fiches", icon=ft.Icons.FOLDER_OPEN,
-                          style=theme.STYLE_BOUTON, on_click=ouvrir_mes_fiches),
-        ft.OutlinedButton("Enregistrer", icon=ft.Icons.SAVE,
-                          style=theme.STYLE_BOUTON,
-                          on_click=enregistrer),
-        ft.FilledTonalButton("Compléter la fiche", icon=ft.Icons.AUTO_AWESOME,
-                             style=theme.STYLE_BOUTON,
-                             tooltip="Cases vides : d'abord ton Encyclo, "
-                                     "ensuite Wikipédia",
-                             on_click=completer_wiki),
-        ft.FilledTonalButton("Scanner avec Wikipédia",
-                             icon=ft.Icons.MANAGE_SEARCH,
-                             style=theme.STYLE_BOUTON,
-                             tooltip="Scanne les définitions et explications "
-                                     "de la fiche et produit de la data "
-                                     "dans l'Encyclo",
-                             on_click=scanner),
-        ft.OutlinedButton(
-            "Exporter en PDF", icon=ft.Icons.PICTURE_AS_PDF,
-            style=theme.STYLE_BOUTON,
-            tooltip="Génère le .docx à jour, puis le convertit en PDF",
-            on_click=lambda e: generer(avec_pdf=True)),
-        ft.FilledButton("Générer le .docx", icon=ft.Icons.PRINT,
-                        style=theme.style_bouton_primaire(), on_click=generer),
-    ], spacing=8, wrap=True, run_spacing=8)
+    boutons = ft.Column([
+        ft.Row([
+            ft.OutlinedButton(
+                "Mes fiches", icon=ft.Icons.FOLDER_OPEN,
+                style=theme.style_bouton_contour(), on_click=ouvrir_mes_fiches),
+            ft.OutlinedButton(
+                "Enregistrer", icon=ft.Icons.SAVE,
+                style=theme.style_bouton_contour(), on_click=enregistrer),
+            ft.FilledTonalButton(
+                "Compléter la fiche", icon=ft.Icons.AUTO_AWESOME,
+                style=theme.style_bouton_secondaire(),
+                tooltip="Cases vides : d'abord ton Encyclo, ensuite Wikipédia",
+                on_click=completer_wiki),
+            ft.FilledTonalButton(
+                "Scanner avec Wikipédia", icon=ft.Icons.MANAGE_SEARCH,
+                style=theme.style_bouton_secondaire(),
+                tooltip="Scanne les définitions et explications de la fiche "
+                        "et produit de la data dans l'Encyclo",
+                on_click=scanner),
+            ft.FilledTonalButton(
+                "Exporter en PDF", icon=ft.Icons.PICTURE_AS_PDF,
+                style=theme.style_bouton_secondaire(),
+                tooltip="Génère le .docx à jour, puis le convertit en PDF",
+                on_click=lambda e: generer(avec_pdf=True)),
+        ], spacing=8, wrap=True, run_spacing=8),
+        ft.FilledButton(
+            "Générer le .docx", icon=ft.Icons.PRINT,
+            style=theme.style_bouton_primaire(), expand=True, on_click=generer),
+    ], spacing=8, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
 
     lbl_sauvegarde = ft.Text("", size=11, color=theme.MUTED)
     barre_actions = ft.Container(
         content=ft.Column([boutons, lbl_sauvegarde], spacing=6),
-        bgcolor=theme.PANEL, border_radius=16, padding=12,
+        bgcolor=theme.PANEL, border_radius=theme.RAYON_CARTE,
+        border=theme.bordure(1, theme.LIGNE), padding=14,
         shadow=theme.OMBRE_CARTE_SOMBRE)
 
     carte_form = ft.Container(
@@ -913,7 +921,8 @@ def main(page: ft.Page):
                 ], spacing=12)),
             carte_sections,
         ], spacing=12, scroll=ft.ScrollMode.AUTO),
-        bgcolor=theme.PANEL, border_radius=16, padding=18,
+        bgcolor=theme.PANEL, border_radius=theme.RAYON_CARTE,
+        border=theme.bordure(1, theme.LIGNE), padding=18,
         shadow=theme.OMBRE_CARTE_SOMBRE)
 
     # ------------------------------------------------------------ layout
@@ -947,23 +956,29 @@ def main(page: ft.Page):
     # l'aperçu est présenté comme une feuille de papier posée sur le bureau
     feuille = ft.Container(
         content=panneau_apercu,
-        bgcolor=theme.CARTE, border_radius=18, padding=24,
+        bgcolor=theme.CARTE, border_radius=theme.RAYON_CARTE, padding=24,
         border=theme.bordure(1, theme.LIGNE),
         shadow=theme.OMBRE_PAPIER_SOMBRE, expand=True)
 
     barre_apercu = ft.Row([
-        ft.Text("Aperçu (rendu Word, en temps réel)",
-                size=12, color=theme.MUTED, expand=True),
+        ft.Text("Aperçu Word", size=12, color=theme.MUTED),
         ft.OutlinedButton(
             "Enregistrer", icon=ft.Icons.SAVE,
+            style=theme.style_bouton_contour(),
             on_click=lambda e: enregistrer()),
         ft.FilledTonalButton(
             "Mettre en page", icon=ft.Icons.AUTO_AWESOME,
+            style=theme.style_bouton_secondaire(),
             on_click=mettre_en_page),
     ], spacing=8, wrap=False,
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
+    bandeau_fiche = logos.bandeau_section(
+        "Fiche de révision",
+        "Documents, extraction et aperçu fidèle au Word",
+        badges=logos.BADGES_FICHE, etiquette="FICHE  ·  EXTRACTION  ·  EXPORT")
     conteneur_fiche = ft.Container(
         content=ft.Column([
+            bandeau_fiche,
             barre_actions,
             ft.ResponsiveRow([
                 ft.Container(content=carte_form,
@@ -972,9 +987,11 @@ def main(page: ft.Page):
                     content=ft.Column([barre_apercu, feuille],
                                       spacing=8, expand=True),
                     col={"xs": 10, "md": 10, "lg": 6}),
-            ], columns=10, spacing=16, expand=True,
+            ], columns=10, spacing=theme.ESPACEMENT_GRILLE,
+               run_spacing=theme.ESPACEMENT_GRILLE, expand=True,
                vertical_alignment=ft.CrossAxisAlignment.START),
-        ], spacing=12, expand=True),
+        ], spacing=theme.ESPACEMENT_GRILLE, expand=True,
+           horizontal_alignment=ft.CrossAxisAlignment.STRETCH),
         padding=18, expand=True)
     conteneur_encyclo = ft.Container(
         content=vue_encyclo, padding=18, expand=True, visible=False)
@@ -998,10 +1015,12 @@ def main(page: ft.Page):
 
     def style_bouton_vue(active):
         return ft.ButtonStyle(
-            shape=ft.RoundedRectangleBorder(radius=12),
-            bgcolor=(theme.ACCENT if active else "#26FFFFFF"),
+            shape=ft.RoundedRectangleBorder(radius=theme.RAYON_BOUTON),
+            bgcolor=(theme.ACCENT if active else theme.PANEL_HAUT),
             color=(theme.FOND if active else theme.TEXTE),
-            padding=ft.Padding(18, 7, 18, 7))
+            padding=ft.Padding(18, 9, 18, 9),
+            side=ft.BorderSide(
+                1, theme.ACCENT if active else theme.LIGNE))
 
     def basculer_vue(nom):
         vue_courante["nom"] = nom

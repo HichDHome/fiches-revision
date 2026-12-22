@@ -27,6 +27,10 @@ ACCENT = "#7C8BFF"      # accent (boutons, titres, progression)
 LIGNE = "#363E55"       # filet / bordure sur fond sombre
 VERT = "#3FBF8F"        # accent secondaire (teal du panneau)
 DANGER = "#F0798F"      # suppression / erreur
+RAYON_CARTE = 18         # rayon commun des cartes des trois vues
+ESPACEMENT_GRILLE = 16   # gouttière verticale et horizontale commune
+HAUTEUR_MIN_CARTE = 520  # équilibre visuel des colonnes principales
+DEGRADE_BANDEAU = ("#493D9E", "#276FB9", "#168C8C")
 
 # ------------------------------------------------- couleurs des sections docx
 # réutilisées telles quelles : aperçu == rendu Word garanti
@@ -56,19 +60,42 @@ OMBRE_CARTE_SOMBRE = ft.BoxShadow(blur_radius=24, color="#80000000",
 OMBRE_PAPIER_SOMBRE = ft.BoxShadow(blur_radius=36, color="#90000000",
                                    offset=ft.Offset(0, 12))
 
-# boutons : coins arrondis, hauteur confortable
+# Boutons : une même géométrie, trois niveaux de hiérarchie.
+RAYON_BOUTON = 12
+PADDING_BOUTON = ft.Padding(14, 9)
 STYLE_BOUTON = ft.ButtonStyle(
-    shape=ft.RoundedRectangleBorder(radius=12),
-    padding=ft.Padding(20, 10),
-    elevation=1)
+    shape=ft.RoundedRectangleBorder(radius=RAYON_BOUTON),
+    padding=PADDING_BOUTON, elevation=1)
 
 
 def style_bouton_primaire():
-    """Bouton d'action principale (accent du panneau, texte foncé)."""
+    """Action principale : accent plein et texte contrasté."""
     return ft.ButtonStyle(
-        shape=ft.RoundedRectangleBorder(radius=12),
-        bgcolor=ACCENT, color=FOND,
-        padding=ft.Padding(20, 10), elevation=1)
+        shape=ft.RoundedRectangleBorder(radius=RAYON_BOUTON),
+        bgcolor=ACCENT, color=FOND, padding=PADDING_BOUTON, elevation=1)
+
+
+def style_bouton_secondaire():
+    """Action secondaire : surface discrète mais bien délimitée."""
+    return ft.ButtonStyle(
+        shape=ft.RoundedRectangleBorder(radius=RAYON_BOUTON),
+        bgcolor=PANEL_HAUT, color=TEXTE, padding=PADDING_BOUTON,
+        side=ft.BorderSide(1, LIGNE), elevation=1)
+
+
+def style_bouton_contour():
+    """Action tertiaire : contour fin sur le fond des cartes."""
+    return ft.ButtonStyle(
+        shape=ft.RoundedRectangleBorder(radius=RAYON_BOUTON),
+        color=TEXTE, padding=PADDING_BOUTON,
+        side=ft.BorderSide(1, LIGNE), elevation=0)
+
+
+def style_bouton_texte():
+    """Action de gestion compacte, alignée sur les autres boutons."""
+    return ft.ButtonStyle(
+        shape=ft.RoundedRectangleBorder(radius=RAYON_BOUTON),
+        color=ACCENT, padding=ft.Padding(12, 8))
 
 
 def dégradé_entete():
@@ -83,6 +110,13 @@ def dégradé_entete_app():
     return ft.LinearGradient(
         colors=[hexc("#10121C"), hexc("#1A1430")],
         begin=ft.Alignment(-1.0, -1.0), end=ft.Alignment(1.0, 1.0))
+
+
+def dégradé_bandeau():
+    """Dégradé de référence partagé par les bandeaux des trois vues."""
+    return ft.LinearGradient(
+        colors=[hexc(c) for c in DEGRADE_BANDEAU],
+        begin=ft.Alignment(-1, -1), end=ft.Alignment(1, 1))
 
 
 def hexc(c: str) -> str:
