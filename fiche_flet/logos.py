@@ -2,11 +2,15 @@
 """Bandeaux visuels partagés par les vues de l'application.
 
 Le bandeau Encyclo sert de référence : dégradé violet–bleu–turquoise, coins
-arrondis et badges colorés. Les autres vues réutilisent le même composant,
-sans multiplier les animations.
+arrondis et badges colorés. Les autres vues réutilisent le même composant.
+
+Animation (Encyclo uniquement) : les badges restent fixes ; seuls les pictos
+sont animés — oscillation douce en continu avec phase décalée, survol quasi
+imperceptible et tremblement au clic. L’espacement des badges est suffisant
+pour qu’ils ne se touchent jamais, même en animation.
 """
-import threading
-import time
+import asyncio
+import math
 
 import flet as ft
 
@@ -34,10 +38,32 @@ BADGES_UE = (
 )
 
 
-def _badge(icone, couleur, label, action=None, tooltip=None):
+def _badge(icone, couleur, label, action=None, tooltip=None, anim=None,
+           index=0):
+    """Badge fixe dont le picto est animé ; `anim` partage l'état d'animation."""
+    pict = ft.Icon(icone, size=27, color="#FFFFFFFF",
+                   animate_scale=180, animate_rotation=120)
+    entree = None
+    if anim is not None:
+        entree = {"icone": pict, "phase": index * 0.9, "clic_jusqu_a": 0.0}
+        anim["entrees"].append(entree)
+
+    def survol(e, pict=pict):
+        if anim is None:
+            return
+        # Survol quasi imperceptible : seul le picto grandit légèrement.
+        pict.scale = ft.Scale(1.06 if e.data == "true" else 1.0)
+        anim["page"].update()
+
+    def cliquer(e, action=action, entree=entree):
+        if entree is not None:
+            entree["clic_jusqu_a"] = anim["t"] + 0.55  # tremblement ~0,5 s
+        if action:
+            action(e)
+
     return ft.Container(
         content=ft.Column([
-            ft.Icon(icone, size=27, color="#FFFFFFFF"),
+            pict,
             ft.Text(label, size=9, color="#FFFFFFFF",
                     text_align=ft.TextAlign.CENTER, max_lines=1),
         ], spacing=2, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
@@ -46,32 +72,36 @@ def _badge(icone, couleur, label, action=None, tooltip=None):
             colors=[theme.hexc(couleur), theme.hexc("#FF7C8BFF")],
             begin=ft.Alignment(-1, -1), end=ft.Alignment(1, 1)),
         border_radius=18, padding=6,
-        animate_scale=550, animate_rotation=550,
-        on_click=action, tooltip=tooltip or label,
+        on_hover=survol if anim is not None else None,
+        on_click=cliquer, tooltip=tooltip or label,
     )
 
 
-def _animer_badges(page, badges):
-    if not badges or not isinstance(page, ft.Page):
-        return
+def _lancer_animation_pictos(page, anim):
+    """Anime les pictos sans jamais déplacer les badges.
 
-    etat = {"pas": 0}
-
-    def animer():
-        while True:
-            time.sleep(2.8)
-            actif = etat["pas"] % len(badges)
-            for i, badge in enumerate(badges):
-                badge.scale = ft.Scale(1.12 if i == actif else 1.0)
-                badge.rotate = ft.Rotate(
-                    angle=0.08 if i == actif else 0.0)
-            etat["pas"] += 1
-            try:
+    Oscillation douce en continu, tremblement amorti au clic. La coroutine
+    s'arrête si la page se ferme.
+    """
+    async def boucle():
+        try:
+            while True:
+                await asyncio.sleep(0.12)
+                anim["t"] += 0.12
+                for entree in anim["entrees"]:
+                    if anim["t"] < entree["clic_jusqu_a"]:
+                        reste = entree["clic_jusqu_a"] - anim["t"]
+                        angle = (0.20 * math.sin(38 * anim["t"])
+                                 * min(1.0, reste * 4))
+                    else:
+                        angle = 0.05 * math.sin(1.3 * anim["t"]
+                                                + entree["phase"])
+                    entree["icone"].rotate = ft.Rotate(angle=angle)
                 page.update()
-            except Exception:
-                return
+        except Exception:
+            return
 
-    threading.Thread(target=animer, daemon=True).start()
+    page.run_task(boucle)
 
 
 def bandeau_section(titre, sous_titre, badges=_LOGOS, etiquette="",
@@ -80,13 +110,16 @@ def bandeau_section(titre, sous_titre, badges=_LOGOS, etiquette="",
     """Retourne un bandeau homogène pour une vue de l'application."""
     actions = actions or {}
     tooltips = tooltips or {}
+    anim = None
+    if animer and isinstance(page, ft.Page):
+        anim = {"t": 0.0, "page": page, "entrees": []}
     controles_badges = [
         _badge(icone, couleur, label, action=actions.get(label),
-               tooltip=tooltips.get(label))
-        for icone, couleur, label in badges
+               tooltip=tooltips.get(label), anim=anim, index=i)
+        for i, (icone, couleur, label) in enumerate(badges)
     ]
-    if animer:
-        _animer_badges(page, controles_badges)
+    if anim is not None and anim["entrees"]:
+        _lancer_animation_pictos(page, anim)
 
     colonne_titre = ft.Column([
         ft.Text(titre, size=22,
@@ -99,7 +132,7 @@ def bandeau_section(titre, sous_titre, badges=_LOGOS, etiquette="",
     if badges_en_tete and controles_badges:
         rangées = [ft.Row([
             colonne_titre,
-            ft.Row(controles_badges, spacing=8, wrap=True, run_spacing=8),
+            ft.Row(controles_badges, spacing=12, wrap=True, run_spacing=10),
             texte_etiquette,
         ], spacing=12, wrap=True,
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN)]
@@ -110,7 +143,7 @@ def bandeau_section(titre, sous_titre, badges=_LOGOS, etiquette="",
                 texte_etiquette,
             ], spacing=12, wrap=True,
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-            ft.Row(controles_badges, spacing=10, wrap=True, run_spacing=8)
+            ft.Row(controles_badges, spacing=14, wrap=True, run_spacing=10)
             if controles_badges else ft.Container(height=0),
         ]
 
@@ -125,7 +158,7 @@ def bandeau_section(titre, sous_titre, badges=_LOGOS, etiquette="",
 
 
 def bandeau_encyclo(page=None, actions=None, tooltips=None):
-    """Bandeau de référence de l'Encyclo, avec animation des badges."""
+    """Bandeau de référence de l'Encyclo, avec pictos animés."""
     return bandeau_section(
         "Encyclo psychologie",
         "Ton glossaire, tes UE et tes révisions au même endroit",
