@@ -400,7 +400,8 @@ def main(page: ft.Page):
     ed = editeur.EditeurSections(
         get_data=lambda: etat["data"],
         on_contenu=rafraichir,
-        on_structure=rafraichir)
+        on_structure=rafraichir,
+        page=page, notifier=statut)
 
     def ajouter_section(face):
         ed.ajouter(face)

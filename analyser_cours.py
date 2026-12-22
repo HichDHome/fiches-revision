@@ -56,7 +56,7 @@ COURANTS = [
 RE_DEFINITION = re.compile(
     r"^\s*(?:[-•*–]\s*)?"
     r"(?P<terme>[A-ZÀ-ÿ][\wÀ-ÿ'’()\- ]{2,60}?)"
-    r"\s*(?::|—|–)\s*(?P<def>.{15,400})\s*$")
+    r"\s*(?::|—|–|\s+-\s+)\s*(?P<def>.{15,400})\s*$")
 # Définition en prose : « Un délire est une interprétation erronée… »
 RE_DEFINITION_EST = re.compile(
     r"^\s*(?:[-•*–]\s*)?(?:Un|Une|Le|La|Les|L')\s+"

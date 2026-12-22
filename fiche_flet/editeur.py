@@ -70,10 +70,13 @@ def texte_vers_paragraphes(texte: str) -> list:
 
 # ------------------------------------------------------------ éditeur
 class EditeurSections:
-    def __init__(self, get_data, on_contenu, on_structure):
+    def __init__(self, get_data, on_contenu, on_structure, page=None,
+                 notifier=None):
         self.get_data = get_data          # -> dict de fiche
         self.on_contenu = on_contenu      # champ édité (aperçu seul)
         self.on_structure = on_structure  # structure modifiée (rebuild)
+        self.page = page                  # pour les dialogues Wikipédia
+        self.notifier = notifier          # messages discret (statut)
         self.liste = ft.Column(spacing=8)
 
     # ------------------------------------------------------- construction
@@ -169,6 +172,162 @@ class EditeurSections:
             bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH, border_radius=8,
             border=theme.bordure(1, theme.GRIS_LIGNE))
 
+    def _editeur_table(self, sec):
+        """Tableau ligne par ligne : chaque ligne a des cellules éditables
+        et les boutons Encyclo / Wikipédia pour proposer une alternative,
+        même si une définition existe déjà."""
+        colonnes = sec.get("colonnes") or ["Terme", "Définition"]
+        if len(colonnes) < 2:
+            colonnes = colonnes + ["Définition"]
+        sec["colonnes"] = colonnes
+        lignes = sec.setdefault("lignes", [])
+        for l in lignes:
+            while len(l) < len(colonnes):
+                l.append("")
+
+        zone_lignes = ft.Column(spacing=6)
+
+        def maj_colonnes(e=None):
+            cols = [c.strip() for c in f_colonnes.value.split(" | ")]
+            sec["colonnes"] = cols or ["Terme", "Définition"]
+            self.on_contenu()
+
+        def maj_cell(i, j, valeur):
+            sec["lignes"][i][j] = valeur
+            self.on_contenu()
+
+        def reconstruire():
+            zone_lignes.controls = []
+            for i, l in enumerate(sec["lignes"]):
+                cellules = [
+                    ft.TextField(
+                        value=l[j] if j < len(l) else "",
+                        label=sec["colonnes"][j], expand=True,
+                        multiline=(j > 0), min_lines=1, max_lines=4,
+                        on_change=lambda e, i=i, j=j:
+                        maj_cell(i, j, e.control.value))
+                    for j in range(len(sec["colonnes"]))]
+                zone_lignes.controls.append(ft.Container(
+                    content=ft.Row(
+                        cellules + [
+                            ft.IconButton(
+                                icon=ft.Icons.MENU_BOOK,
+                                tooltip="Définition de l'Encyclo",
+                                on_click=lambda e, i=i:
+                                self._encyclo_ligne(sec, i)),
+                            ft.IconButton(
+                                icon=ft.Icons.PUBLIC,
+                                tooltip="Alternative Wikipédia",
+                                on_click=lambda e, i=i:
+                                self._wiki_ligne(sec, i)),
+                            ft.IconButton(
+                                icon=ft.Icons.DELETE_OUTLINED, icon_size=18,
+                                tooltip="Supprimer la ligne",
+                                on_click=lambda e, i=i:
+                                self._supprimer_ligne(sec, i)),
+                        ], spacing=4),
+                    bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
+                    border_radius=8, padding=8))
+            zone_lignes.controls.append(ft.TextButton(
+                "＋ Ajouter une ligne",
+                on_click=lambda e: self._ajouter_ligne(sec)))
+
+        f_colonnes = ft.TextField(
+            value=" | ".join(sec["colonnes"]),
+            label="Colonnes (séparées par |)", expand=True,
+            on_change=maj_colonnes)
+        reconstruire()
+        return ft.Column([f_colonnes, zone_lignes], spacing=8)
+
+    def _ajouter_ligne(self, sec):
+        sec["lignes"].append([""] * len(sec["colonnes"]))
+        self.on_structure()
+        self.rebuild()
+
+    def _supprimer_ligne(self, sec, i):
+        if 0 <= i < len(sec["lignes"]):
+            del sec["lignes"][i]
+        self.on_structure()
+        self.rebuild()
+
+    def _encyclo_ligne(self, sec, i):
+        """Remplit la définition depuis l'Encyclo si le terme y est connu."""
+        from completion_wikipedia import definition_encyclo
+        if i >= len(sec["lignes"]):
+            return
+        terme = sec["lignes"][i][0].strip()
+        d = definition_encyclo(terme)
+        if not d:
+            if self.notifier:
+                self.notifier(f"« {terme} » : pas de définition apprise "
+                              "dans l'Encyclo.", erreur=True)
+            return
+        while len(sec["lignes"][i]) < 2:
+            sec["lignes"][i].append("")
+        sec["lignes"][i][1] = d
+        self.on_structure()
+        self.rebuild()
+        if self.notifier:
+            self.notifier(f"« {terme} » complété depuis l'Encyclo.")
+
+    def _wiki_ligne(self, sec, i):
+        """Propose l'alternative Wikipédia pour une ligne, même si une
+        définition existe déjà."""
+        import threading
+        import apprendre_wiki
+        from completion_wikipedia import _phrase
+        if i >= len(sec["lignes"]):
+            return
+        terme = sec["lignes"][i][0].strip()
+        if not terme:
+            if self.notifier:
+                self.notifier("Donne d'abord un terme sur cette ligne.",
+                              erreur=True)
+            return
+        if self.notifier:
+            self.notifier(f"Wikipédia : recherche de « {terme} »…")
+
+        def travail():
+            try:
+                _t, extrait = apprendre_wiki.resume_wikipedia(terme)
+                texte = _phrase(extrait)
+                if not texte:
+                    raise ValueError("résumé vide")
+                self._montrer_alternative(sec, i, terme, texte)
+            except Exception:
+                if self.notifier:
+                    self.notifier(f"Wikipédia : « {terme} » introuvable.",
+                                  erreur=True)
+
+        threading.Thread(target=travail, daemon=True).start()
+
+    def _montrer_alternative(self, sec, i, terme, texte):
+        if self.page is None:
+            return
+
+        def remplacer(e):
+            self.page.pop_dialog()
+            while len(sec["lignes"][i]) < 2:
+                sec["lignes"][i].append("")
+            sec["lignes"][i][1] = texte
+            self.on_structure()
+            self.rebuild()
+            if self.notifier:
+                self.notifier(f"« {terme} » remplacé par la version "
+                              "Wikipédia.")
+
+        dlg = ft.AlertDialog(
+            modal=True,
+            title=ft.Text(f"Alternative Wikipédia — {terme}"),
+            content=ft.Container(
+                content=ft.Text(texte, size=13, selectable=True),
+                width=540, height=320),
+            actions=[ft.TextButton(
+                "Annuler", on_click=lambda e: self.page.pop_dialog()),
+                ft.FilledButton("Remplacer la définition",
+                                on_click=remplacer)])
+        self.page.show_dialog(dlg)
+
     def _champ(self, sec, cle, callback):
         def handler(e):
             sec[cle] = e.control.value
@@ -244,37 +403,7 @@ class EditeurSections:
             maj_zone()
             return ft.Column([f, zone], spacing=6)
         if t == "table":
-            zone, maj_zone = zone_suggestion(
-                lambda: [((i, j), l[0], l[j] if j < len(l) else "")
-                         for i, l in enumerate(sec.get("lignes", []))
-                         if l for j in range(1, max(len(l), 2))],
-                lambda c, d: appliquer(c, d))
-
-            def maj_table(_=None):
-                sec.update(textes_vers_table(f_col.value, f_lig.value))
-                self.on_contenu()
-                maj_zone()
-
-            def appliquer(c, d):
-                i, j = c
-                while len(sec["lignes"][i]) <= j:
-                    sec["lignes"][i].append("")
-                sec["lignes"][i][j] = d
-                _col, lig = table_vers_textes(sec)
-                f_lig.value = lig
-                self.on_contenu()
-                maj_zone()
-
-            col, lig = table_vers_textes(sec)
-            f_col = ft.TextField(value=col, label="Colonnes (séparées par |)",
-                                 expand=True, on_change=maj_table)
-            f_lig = ft.TextField(value=lig, multiline=True, min_lines=3,
-                                 max_lines=10, expand=True,
-                                 label="Lignes (une ligne par rangée, "
-                                       "cellules séparées par |)",
-                                 on_change=maj_table)
-            maj_zone()
-            return ft.Column([f_col, f_lig, zone], spacing=6)
+            return self._editeur_table(sec)
         if t == "attention":
             return ft.TextField(
                 value=sec.get("texte", ""), multiline=True, min_lines=2,
