@@ -34,7 +34,7 @@ BADGES_UE = (
 )
 
 
-def _badge(icone, couleur, label):
+def _badge(icone, couleur, label, action=None, tooltip=None):
     return ft.Container(
         content=ft.Column([
             ft.Icon(icone, size=27, color="#FFFFFFFF"),
@@ -47,7 +47,7 @@ def _badge(icone, couleur, label):
             begin=ft.Alignment(-1, -1), end=ft.Alignment(1, 1)),
         border_radius=18, padding=6,
         animate_scale=550, animate_rotation=550,
-        tooltip=label,
+        on_click=action, tooltip=tooltip or label,
     )
 
 
@@ -75,10 +75,16 @@ def _animer_badges(page, badges):
 
 
 def bandeau_section(titre, sous_titre, badges=_LOGOS, etiquette="",
-                    page=None, animer=False, badges_en_tete=False):
+                    page=None, animer=False, badges_en_tete=False,
+                    actions=None, tooltips=None):
     """Retourne un bandeau homogène pour une vue de l'application."""
-    controles_badges = [_badge(icone, couleur, label)
-                        for icone, couleur, label in badges]
+    actions = actions or {}
+    tooltips = tooltips or {}
+    controles_badges = [
+        _badge(icone, couleur, label, action=actions.get(label),
+               tooltip=tooltips.get(label))
+        for icone, couleur, label in badges
+    ]
     if animer:
         _animer_badges(page, controles_badges)
 
@@ -118,10 +124,10 @@ def bandeau_section(titre, sous_titre, badges=_LOGOS, etiquette="",
     )
 
 
-def bandeau_encyclo(page=None):
+def bandeau_encyclo(page=None, actions=None, tooltips=None):
     """Bandeau de référence de l'Encyclo, avec animation des badges."""
     return bandeau_section(
         "Encyclo psychologie",
         "Ton glossaire, tes UE et tes révisions au même endroit",
         badges=_LOGOS, etiquette="GLOSSAIRE  ·  QCM  ·  UE",
-        page=page, animer=True)
+        page=page, animer=True, actions=actions, tooltips=tooltips)

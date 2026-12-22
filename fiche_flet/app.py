@@ -320,6 +320,14 @@ def main(page: ft.Page):
     picker_docs.on_result = docs_resultat
     page.services.append(picker_docs)
 
+    def choisir_documents(_=None):
+        """Ouvre le sélecteur de documents, aussi depuis le badge Extraction."""
+        picker_docs.pick_files(
+            dialog_title="Choisir des documents de cours",
+            file_type=ft.FilePickerFileType.CUSTOM,
+            allowed_extensions=["pdf", "docx", "doc", "one", "txt", "md"],
+            allow_multiple=True)
+
     def ouvrir_document(chemin):
         """Ouvre le document avec l'application par défaut (consultation)."""
         def travail():
@@ -515,13 +523,7 @@ def main(page: ft.Page):
             ft.Row([ft.FilledTonalButton(
                 "Choisir des documents…", icon=ft.Icons.UPLOAD_FILE,
                 style=theme.style_bouton_contour(), expand=True,
-                action=ft.PickFiles(
-                    picker_docs,
-                    dialog_title="Choisir des documents de cours",
-                    file_type=ft.FilePickerFileType.CUSTOM,
-                    allowed_extensions=["pdf", "docx", "doc", "one", "txt",
-                                        "md"],
-                    allow_multiple=True))]),
+                on_click=choisir_documents)]),
             ft.Row([btn_extraire]),
             barre,
             lbl_travail,
@@ -951,7 +953,8 @@ def main(page: ft.Page):
     vue_encyclo, raf_encyclo = module_encyclo.construire(
         page, get_ue=lambda: f_ue.value, notifier=statut,
         sur_changement=lambda: notifier_changement(),
-        scan_toutes=scan_toutes_fiches)
+        scan_toutes=scan_toutes_fiches,
+        sur_navigation=lambda nom: basculer_vue(nom))
     raf["encyclo"] = raf_encyclo
     # l'aperçu est présenté comme une feuille de papier posée sur le bureau
     feuille = ft.Container(
@@ -972,10 +975,22 @@ def main(page: ft.Page):
             on_click=mettre_en_page),
     ], spacing=8, wrap=False,
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
+    def badge_fiche(_=None):
+        f_titre.focus()
+        page.update()
+
+    def badge_pdf(_=None):
+        generer(avec_pdf=True)
+
     bandeau_fiche = logos.bandeau_section(
         "Fiche de révision",
         "Documents, extraction et aperçu fidèle au Word",
-        badges=logos.BADGES_FICHE, etiquette="FICHE  ·  EXTRACTION  ·  EXPORT")
+        badges=logos.BADGES_FICHE, etiquette="FICHE  ·  EXTRACTION  ·  EXPORT",
+        actions={"Fiche": badge_fiche, "Extraction": choisir_documents,
+                 "PDF": badge_pdf},
+        tooltips={"Fiche": "Modifier le titre et le contenu de la fiche",
+                  "Extraction": "Choisir des documents de cours à extraire",
+                  "PDF": "Générer le DOCX puis l’exporter en PDF"})
     conteneur_fiche = ft.Container(
         content=ft.Column([
             bandeau_fiche,

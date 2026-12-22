@@ -113,6 +113,20 @@ textes_vues = {texte_controle(c) for c in tous_controles
                if isinstance(c, ft.Text)}
 assert {"Fiche de révision", "Encyclo psychologie",
         "Unités d’enseignement"} <= textes_vues
+badges_cliques = [
+    c for c in tous_controles
+    if isinstance(c, ft.Container) and c.width == 110 and c.height == 72
+    and (getattr(c, "on_click", None) or c._values.get("on_click"))
+]
+assert len(badges_cliques) == 11, len(badges_cliques)
+clics = []
+badge_clic = logos._badge(
+    ft.Icons.SCHOOL, "#FF00C989", "Test",
+    action=lambda _=None: clics.append(True))
+callback_badge = (getattr(badge_clic, "on_click", None)
+                  or badge_clic._values.get("on_click"))
+callback_badge(None)
+assert clics == [True]
 # Régression Flet : ces deux expansions masquaient tout le contenu Encyclo.
 titre_glossaire = next(
     c for c in tous_controles

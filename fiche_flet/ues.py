@@ -317,11 +317,38 @@ def construire(page, get_ue_courante, notifier, sur_changement=None):
     ], columns=10, spacing=theme.ESPACEMENT_GRILLE,
        run_spacing=theme.ESPACEMENT_GRILLE, expand=True,
        vertical_alignment=ft.CrossAxisAlignment.START)
+    def badge_ue(_=None):
+        noms = ues()
+        if not noms:
+            return
+        try:
+            index = noms.index(etat["ue"])
+        except ValueError:
+            index = -1
+        selecteur_ue(noms[(index + 1) % len(noms)])
+        notifier(f"UE active : {etat['ue']}")
+        page.update()
+
+    def badge_entrees(_=None):
+        liste_entrees.scroll_to(0)
+        page.update()
+
+    def badge_ressources(_=None):
+        f_terme.focus()
+        page.update()
+
     vue = ft.Column([
         logos.bandeau_section(
             "Unités d’enseignement",
             "Organise tes notions, définitions et ressources par UE",
-            badges=logos.BADGES_UE, etiquette="", badges_en_tete=True),
+            badges=logos.BADGES_UE, etiquette="", badges_en_tete=True,
+            actions={"UE": badge_ue, "Entrées": badge_entrees,
+                     "Ressources": badge_ressources},
+            tooltips={
+                "UE": "Passer à l’UE suivante",
+                "Entrées": "Revenir en haut des entrées de l’UE",
+                "Ressources": "Saisir une nouvelle ressource",
+            }),
         grille,
     ], spacing=theme.ESPACEMENT_GRILLE, expand=True,
        horizontal_alignment=ft.CrossAxisAlignment.STRETCH)

@@ -9,11 +9,13 @@ from . import logos
 from . import theme
 
 
-def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
+def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
+               sur_navigation=None):
     """Retourne (contrôle de la vue, fonction de rafraîchissement).
 
     `sur_changement` répercute les modifications de la mémoire sur les autres
     vues. `scan_toutes` est le callback de scan Wikipédia des fiches.
+    `sur_navigation` permet au badge UE d’ouvrir la vue correspondante.
     """
     # ---------------------------------------------------------- recherche
     f_recherche = ft.TextField(
@@ -614,7 +616,52 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
     # rafraîchit au premier affichage
     rafraichir_glossaire()
 
-    bandeau = logos.bandeau_encyclo(page)
+    def badge_cognition(_=None):
+        import memoire
+        candidats = _ues() + [
+            e.get("ue") for e in memoire.charger().get("glossaire", {}).values()
+        ]
+        cible = next((nom for nom in candidats
+                      if nom and "cognit" in nom.casefold()), None)
+        if not cible:
+            notifier("Ajoute d’abord une UE de cognition pour lancer ce QCM.",
+                     erreur=True)
+            return
+        f_ue_qcm.value = cible
+        lancer_qcm()
+
+    def badge_cours(_=None):
+        if scan_toutes:
+            lancer_scan()
+        else:
+            notifier("Le scan des cours n’est pas disponible dans cette vue.")
+
+    def badge_idees(_=None):
+        f_filtre.focus()
+        page.update()
+
+    def badge_ue(_=None):
+        if sur_navigation:
+            sur_navigation("ue")
+        else:
+            notifier("Ouvre l’onglet UE pour gérer tes unités d’enseignement.")
+
+    def badge_sources(_=None):
+        f_recherche.focus()
+        page.update()
+
+    bandeau = logos.bandeau_encyclo(
+        page,
+        actions={"Cognition": badge_cognition, "Cours": badge_cours,
+                 "Idées": badge_idees, "UE": badge_ue,
+                 "Sources": badge_sources},
+        tooltips={
+            "Cognition": "Réviser les notions de cognition en QCM",
+            "Cours": "Scanner mes fiches de cours avec Wikipédia",
+            "Idées": "Filtrer les notions et idées du glossaire",
+            "UE": "Ouvrir la gestion des unités d’enseignement",
+            "Sources": "Rechercher une source Wikipédia",
+        })
     vue = ft.Column([
         bandeau,
         ft.ResponsiveRow([
