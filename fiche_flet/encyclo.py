@@ -573,7 +573,7 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
         content=ft.Column([
             ft.Row([
                 ft.Text("Glossaire appris (Encyclo)", size=15,
-                        weight=ft.FontWeight.BOLD, expand=True),
+                        weight=ft.FontWeight.BOLD),
                 f_ue_qcm,
                 ft.TextButton(
                     "Base psychologie", icon=ft.Icons.MENU_BOOK_OUTLINED,

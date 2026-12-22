@@ -32,7 +32,7 @@ class FakePage:
         self.dialog = None
 
 
-from fiche_flet import app
+from fiche_flet import app, logos
 
 page = FakePage()
 app.main(page)
@@ -109,6 +109,15 @@ def walk_controles(c, out, seen=None):
 
 tous_controles = []
 walk_controles(page.controls, tous_controles)
+# Régression Flet : ces deux expansions masquaient tout le contenu Encyclo.
+titre_glossaire = next(
+    c for c in tous_controles
+    if isinstance(c, ft.Text)
+    and texte_controle(c) == "Glossaire appris (Encyclo)")
+assert getattr(titre_glossaire, "expand", None) is not True
+bandeau_test = logos.bandeau_encyclo(None)
+colonne_titre = bandeau_test.content.controls[0].controls[0]
+assert getattr(colonne_titre, "expand", None) is not True
 lignes_apercu = [
     c for c in tous_controles
     if isinstance(c, ft.Row) and any(

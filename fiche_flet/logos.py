@@ -72,7 +72,7 @@ def bandeau_encyclo(page=None):
                             weight=ft.FontWeight.BOLD, color="#FFFFFFFF"),
                     ft.Text("Ton glossaire, tes UE et tes révisions au même endroit",
                             size=12, color="#FFE4E9FF"),
-                ], spacing=2, expand=True),
+                ], spacing=2),
                 ft.Text("GLOSSAIRE  ·  QCM  ·  UE", size=10,
                         color="#FFD9DFFF", weight=ft.FontWeight.BOLD),
             ], spacing=12, wrap=True),
