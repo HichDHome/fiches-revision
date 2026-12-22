@@ -730,24 +730,30 @@ def main(page: ft.Page):
                    + os.path.splitext(os.path.basename(chemin))[0])
 
     # générer le .docx (réutilise generateur_docx + memoire, comme l'appli Tk)
-    def generer_travail(sortie):
+    def generer_travail(sortie, avec_pdf=False):
         try:
             essai, messages = generer_docx(etat["data"], sortie)
-            page.show_dialog(ft.SnackBar(ft.Text(
-                f"Fiche générée : {os.path.basename(essai)}"
-                + (f" — {messages}" if messages else ""))))
+            message = f"Fiche générée : {os.path.basename(essai)}"
+            if avec_pdf:
+                from export_pdf import exporter_pdf
+                chemin_pdf = exporter_pdf(essai)
+                message += f" — PDF : {os.path.basename(chemin_pdf)}"
+            if messages:
+                message += f" — {messages}"
+            page.show_dialog(ft.SnackBar(ft.Text(message)))
             notifier_changement()   # la mémoire a été enrichie
         except Exception as ex:
-            page.show_dialog(ft.SnackBar(ft.Text(f"Erreur de génération : {ex}"),
-                                  bgcolor=ft.Colors.RED_700))
+            page.show_dialog(ft.SnackBar(ft.Text(
+                f"Erreur de génération/export : {ex}"),
+                bgcolor=ft.Colors.RED_700))
         page.update()
 
-    def generer(_=None):
+    def generer(_=None, avec_pdf=False):
         rafraichir()
         enregistrer(discret=True)   # le JSON est écrit automatiquement
         base = os.path.basename(etat["chemin_json"]).rsplit(".", 1)[0]
         sortie = os.path.join(_dossier_fiches(), base + ".docx")
-        threading.Thread(target=generer_travail, args=(sortie,),
+        threading.Thread(target=generer_travail, args=(sortie, avec_pdf),
                          daemon=True).start()
 
     def mettre_en_page(_=None):
@@ -881,6 +887,11 @@ def main(page: ft.Page):
                                      "de la fiche et produit de la data "
                                      "dans l'Encyclo",
                              on_click=scanner),
+        ft.OutlinedButton(
+            "Exporter en PDF", icon=ft.Icons.PICTURE_AS_PDF,
+            style=theme.STYLE_BOUTON,
+            tooltip="Génère le .docx à jour, puis le convertit en PDF",
+            on_click=lambda e: generer(avec_pdf=True)),
         ft.FilledButton("Générer le .docx", icon=ft.Icons.PRINT,
                         style=theme.style_bouton_primaire(), on_click=generer),
     ], spacing=8, wrap=True, run_spacing=8)

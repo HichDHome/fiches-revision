@@ -31,6 +31,8 @@ vues : **Fiche**, **Encyclo**, **UE**. L’aperçu de la fiche reste un rendu
   même lexique alimente le modèle d’extraction des fiches.
 - **Progression de révision** : les QCM priorisent les notions à revoir, puis
   les non vus ; deux réussites consécutives marquent une notion acquise.
+- **Export PDF** : le bouton « Exporter en PDF » régénère le DOCX à jour puis
+  le convertit avec Word ou LibreOffice, sans écraser les exports précédents.
 - Alternatives Wikipédia ligne par ligne : suggestions d’articles,
   collage direct d’un lien, années de naissance/mort dans le titre des
   personnalités et dates retirées du texte.
@@ -65,3 +67,4 @@ python tests/run_tests.py
 - `tests/` : suite de tests headless versionnée.
 - `docs/intelligence_extraction.md` : règles de pertinence, sources du
   Portail:Psychologie, apprentissage adaptatif et limites.
+- `docs/export_pdf.md` : conversion Word/LibreOffice et sécurité des exports.

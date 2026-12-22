@@ -48,7 +48,7 @@ def parcourt(c, trouve):
         if txt and any(k in str(txt) for k in
                        ("Scanner", "Enregistrer", "Mettre en page", "QCM",
                         "Nettoyer les entrées indésirables", "Base psychologie",
-                        "Notions acquises", "Aperçu")):
+                        "Notions acquises", "Exporter en PDF", "Aperçu")):
             trouve.append(str(txt))
         parcourt(content, trouve)
         for sub in getattr(c, "controls", None) or []:
@@ -73,6 +73,8 @@ assert any("Base psychologie" in t for t in trouve), \
     "bouton d’injection de la base psychologie absent"
 assert any("Notions acquises" in t for t in trouve), \
     "tableau des notions acquises absent"
+assert any("Exporter en PDF" in t for t in trouve), \
+    "bouton d’export PDF absent"
 
 
 def texte_controle(c):
