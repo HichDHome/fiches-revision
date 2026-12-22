@@ -33,6 +33,44 @@ def _texte_riche(texte: str, gras: str | None = None,
     return ft.Text(texte, color=couleur, size=13, selectable=True)
 
 
+def _champ_edition(valeur, on_change, couleur=theme.ENCRE, taille=13,
+                   multiline=False):
+    """Champ discret qui se confond avec le texte du papier."""
+    return ft.TextField(
+        value=valeur or "", on_change=on_change,
+        multiline=multiline, min_lines=1 if multiline else None,
+        max_lines=4 if multiline else None,
+        border=ft.NoInputBorder(), dense=True, content_padding=0,
+        filled=False, color=couleur, text_size=taille,
+        cursor_color=theme.ACCENT, expand=True)
+
+
+def _ecrire_cellule(sec, i, j, valeur):
+    """Écrit une cellule en tolérant les lignes JSON irrégulières."""
+    ligne = sec["lignes"][i]
+    if not isinstance(ligne, list):
+        ligne = list(ligne) if isinstance(ligne, tuple) else [ligne]
+        sec["lignes"][i] = ligne
+    while len(ligne) <= j:
+        ligne.append("")
+    ligne[j] = valeur
+
+
+def _ecrire_item(sec, i, valeur):
+    """Met à jour un item de liste, dict ou chaîne."""
+    courant = sec["items"][i]
+    if isinstance(courant, dict):
+        if " : " in valeur:
+            terme, detail = valeur.split(" : ", 1)
+            courant["terme"] = terme
+            courant["detail"] = detail
+        else:
+            courant["terme"] = valeur
+            courant["detail"] = ""
+    else:
+        sec["items"][i] = valeur
+
+
 # ------------------------------------------------------------ sections
 def bandeau_section(numero: int | None, titre: str | None,
                     sous_titre: str | None, couleur: str) -> ft.Control:
@@ -66,27 +104,36 @@ def bandeau_section(numero: int | None, titre: str | None,
     return ft.Column([tete] + ([pied] if pied else []), spacing=0)
 
 
-def corps_liste(sec: dict, couleur: str) -> ft.Control:
+def corps_liste(sec: dict, couleur: str, on_edit=None) -> ft.Control:
     items = []
-    for it in sec.get("items", []):
+    for i, it in enumerate(sec.get("items", [])):
         if isinstance(it, dict):
             terme = it.get("terme", "")
             detail = it.get("detail", "")
             texte = terme + (f" : {detail}" if detail.strip() else "")
-            ligne = ft.Row(spacing=6, expand=True,
-                           controls=[_cercle(couleur),
-                                     _texte_riche(texte, gras=terme)])
+            if on_edit:
+                def changer(e, i=i):
+                    _ecrire_item(sec, i, e.control.value)
+                    on_edit()
+                contenu = _champ_edition(texte, changer)
+            else:
+                contenu = _texte_riche(texte, gras=terme)
         else:
-            ligne = ft.Row(spacing=6, expand=True,
-                           controls=[_cercle(couleur),
-                                     ft.Text(str(it), size=13,
-                                             color=theme.ENCRE,
-                                             expand=True)])
+            if on_edit:
+                def changer_texte(e, i=i):
+                    sec["items"][i] = e.control.value
+                    on_edit()
+                contenu = _champ_edition(str(it), changer_texte)
+            else:
+                contenu = ft.Text(str(it), size=13, color=theme.ENCRE,
+                                  expand=True)
+        ligne = ft.Row(spacing=6, expand=True,
+                       controls=[_cercle(couleur), contenu])
         items.append(ligne)
     return ft.Column(items, spacing=4) if items else ft.Container()
 
 
-def corps_table(sec: dict, couleur: str) -> ft.Control:
+def corps_table(sec: dict, couleur: str, on_edit=None) -> ft.Control:
     colonnes = sec.get("colonnes", [])
     if not colonnes:
         return ft.Container()
@@ -100,7 +147,7 @@ def corps_table(sec: dict, couleur: str) -> ft.Control:
     # invisible (texte blanc sur fond blanc) et ressemblerait à une
     # première ligne vide.
     lignes = []
-    for l in sec.get("lignes", []):
+    for i, l in enumerate(sec.get("lignes", [])):
         # Flet exige autant de DataCells visibles que de DataColumns :
         # on complète les lignes courtes et on tronque les lignes longues
         # (les données extraites ou fusionnées peuvent être irrégulières).
@@ -110,10 +157,19 @@ def corps_table(sec: dict, couleur: str) -> ft.Control:
         cellules += [""] * (n - len(cellules))
         if not any(c.strip() for c in cellules):
             continue          # ligne entièrement vide : résidu à masquer
-        lignes.append(ft.DataRow(cells=[
-            ft.DataCell(ft.Text(c, size=12, color=theme.ENCRE,
-                                selectable=True))
-            for c in cellules]))
+        controles = []
+        for j, c in enumerate(cellules):
+            if on_edit:
+                def changer(e, i=i, j=j):
+                    _ecrire_cellule(sec, i, j, e.control.value)
+                    on_edit()
+                controle = _champ_edition(
+                    c, changer, taille=12, multiline=(j > 0))
+            else:
+                controle = ft.Text(c, size=12, color=theme.ENCRE,
+                                   selectable=True)
+            controles.append(ft.DataCell(controle))
+        lignes.append(ft.DataRow(cells=controles))
     t = ft.DataTable(
         columns=[ft.DataColumn(ft.Text(
             cellule_texte(c), weight=ft.FontWeight.BOLD,
@@ -135,36 +191,54 @@ def corps_table(sec: dict, couleur: str) -> ft.Control:
     return retour
 
 
-def corps_texte(sec: dict) -> ft.Control:
-    return ft.Column([ft.Text(str(p), size=13, color=theme.ENCRE,
-                              selectable=True)
-                      for p in sec.get("paragraphes", [])], spacing=4)
+def corps_texte(sec: dict, on_edit=None) -> ft.Control:
+    paragraphes = []
+    for i, p in enumerate(sec.get("paragraphes", [])):
+        if on_edit:
+            def changer(e, i=i):
+                sec["paragraphes"][i] = e.control.value
+                on_edit()
+            paragraphes.append(_champ_edition(
+                str(p), changer, multiline=True))
+        else:
+            paragraphes.append(ft.Text(str(p), size=13, color=theme.ENCRE,
+                                       selectable=True))
+    return ft.Column(paragraphes, spacing=4)
 
 
-def corps_attention(sec: dict) -> ft.Control:
+def corps_attention(sec: dict, on_edit=None) -> ft.Control:
+    if on_edit:
+        def changer(e):
+            sec["texte"] = e.control.value
+            on_edit()
+        contenu = _champ_edition(
+            sec.get("texte", ""), changer, couleur=theme.ATTENTION,
+            taille=12, multiline=True)
+    else:
+        contenu = ft.Text(sec.get("texte", ""), italic=True, size=12,
+                          color=theme.ATTENTION, expand=True)
     return ft.Container(
         content=ft.Row([ft.Text("⚠", size=16, color=theme.ATTENTION),
-                        ft.Text(sec.get("texte", ""), italic=True, size=12,
-                                color=theme.ATTENTION, expand=True)],
+                        contenu],
                        spacing=8),
         border=theme.bordure(1.5, theme.ATTENTION),
         border_radius=8, padding=10)
 
 
-def section(sec: dict) -> ft.Control:
+def section(sec: dict, on_edit=None) -> ft.Control:
     """Une section complète : bandeau + corps, carte blanche."""
     couleur = theme.hexc(theme.couleur_section(sec))
     bande = bandeau_section(sec.get("numero"), sec.get("titre"),
                             sec.get("sous_titre"), couleur)
     t = sec.get("type", "texte")
     if t == "liste":
-        corps = corps_liste(sec, couleur)
+        corps = corps_liste(sec, couleur, on_edit)
     elif t == "table":
-        corps = corps_table(sec, couleur)
+        corps = corps_table(sec, couleur, on_edit)
     elif t == "attention":
-        corps = corps_attention(sec)
+        corps = corps_attention(sec, on_edit)
     else:
-        corps = corps_texte(sec)
+        corps = corps_texte(sec, on_edit)
     return ft.Container(
         content=ft.Column([bande, ft.Container(corps,
                                                padding=ft.Padding(14, 12, 14, 12))],
@@ -208,7 +282,7 @@ def entete_fiche(data: dict) -> ft.Control:
                      spacing=6)
 
 
-def apercu_fiche(data: dict) -> ft.Control:
+def apercu_fiche(data: dict, on_edit=None) -> ft.Control:
     """La fiche complète : recto | verso côte à côte (comme le A4 paysage)."""
     def face(nom, sections):
         pastille = ft.Container(
@@ -217,7 +291,7 @@ def apercu_fiche(data: dict) -> ft.Control:
             bgcolor="#FFE8ECFD", border_radius=99,
             padding=ft.Padding(10, 3, 10, 3))
         col = [pastille]
-        col += [section(s) for s in sections]
+        col += [section(s, on_edit) for s in sections]
         return ft.Column(col, spacing=10, expand=True,
                          scroll=ft.ScrollMode.AUTO)
 

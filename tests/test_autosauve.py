@@ -97,8 +97,8 @@ def walk_all(c, predicate, out, seen=None):
         seen.add(id(c))
         if predicate(c):
             out.append(c)
-        for cle in ("content", "controls", "title", "subtitle", "leading",
-                    "trailing", "actions"):
+        for cle in ("content", "controls", "rows", "columns", "cells",
+                    "title", "subtitle", "leading", "trailing", "actions"):
             walk_all(getattr(c, cle, None), predicate, out, seen)
         for v in list(c._values.values()):
             if isinstance(v, (ft.Control, list, tuple)):
@@ -153,7 +153,20 @@ assert not os.path.exists(os.path.join(DOSSIER, "Fiche X2.json")), \
     "la sauvegarde auto a créé un nouveau fichier"
 print("OK sauvegarde auto réutilise le JSON de la fiche ouverte")
 
-# 4. supprimer la catégorie : la suppression est persistée
+# 4. modifier une cellule directement dans l’aperçu : même persistance
+champ_apercu = walk_all(
+    page.controls,
+    lambda c: isinstance(c, ft.TextField)
+    and handler(c, "label") is None
+    and texte_de(c) == "nouvelle définition", [])[0]
+champ_apercu._values["value"] = "modifié depuis l’aperçu"
+handler(champ_apercu, "on_change")(
+    SimpleNamespace(control=champ_apercu))
+d = lire_json()
+assert d["recto"][0]["lignes"][0][1] == "modifié depuis l’aperçu", d
+print("OK édition inline dans l’aperçu persistée")
+
+# 5. supprimer la catégorie : la suppression est persistée
 corbeille = walk_all(page.controls, lambda c: isinstance(c, ft.IconButton)
                      and handler(c, "tooltip") == "Supprimer cette catégorie",
                      [])[0]

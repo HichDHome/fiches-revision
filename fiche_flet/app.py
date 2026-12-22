@@ -133,7 +133,8 @@ def main(page: ft.Page):
                     expand=True),
                 expand=True, alignment=ft.Alignment.CENTER)]
         else:
-            panneau_apercu.controls = [apercu.apercu_fiche(d)]
+            panneau_apercu.controls = [apercu.apercu_fiche(
+                d, on_edit=modification_apercu)]
         page.update()
 
     def statut(msg: str, erreur: bool = False):
@@ -219,6 +220,18 @@ def main(page: ft.Page):
         synchroniser()
         sauvegarde_auto()
         planifier_apercu()
+
+    def modification_apercu():
+        """Sauvegarde une édition de l’aperçu sans le reconstruire.
+
+        Le champ modifié contient déjà la nouvelle valeur : reconstruire la
+        feuille à chaque frappe ferait perdre le focus. L'éditeur latéral
+        est synchronisé, lui, sans toucher au champ en cours.
+        """
+        synchroniser()
+        sauvegarde_auto()
+        ed.rebuild()
+        page.update()
 
     # ---------------------------------------------------------- formulaire
     f_titre = ft.TextField(label="Titre", expand=True, on_change=modification)
