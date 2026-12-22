@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 Éditeur de sections dans l'interface Flet : recto/verso, types
-(liste / table / texte / attention), réordonnancement, suppression.
+(liste / table / texte / attention), réordonnancement, suppression
+d'une catégorie entière via la corbeille de sa tuile (confirmation).
 
 Chaque catégorie (section) est éditable : titre (la tuile et l'aperçu
 suivent la frappe), sous-titre, type, face, numéro, et **couleur du
@@ -120,7 +121,7 @@ class EditeurSections:
         numero = sec.get("numero")
         couleur = theme.hexc(theme.couleur_section(sec))
         titre = sec.get("titre") or "(sans titre)"
-        lbl_titre_tuile = ft.Text(titre, size=13)
+        lbl_titre_tuile = ft.Text(titre, size=13, expand=True)
 
         def maj_contenu(_=None):
             self.on_contenu()
@@ -186,14 +187,39 @@ class EditeurSections:
             spacing=4, wrap=True, run_spacing=4)
 
         corps = self._editeur_contenu(sec)
+
+        def confirmer_suppression(e):
+            """Corbeille de la tuile : supprime la catégorie ENTIÈRE
+            (titre, couleur et contenu) après confirmation."""
+            if self.page is None:
+                self._supprimer(sec)
+                return
+
+            def supprimer(_e):
+                self.page.pop_dialog()
+                self._supprimer(sec)
+
+            dlg = ft.AlertDialog(
+                modal=True,
+                title=ft.Text(f"Supprimer « {titre} » ?"),
+                content=ft.Text(
+                    "La catégorie entière et son contenu seront "
+                    "supprimés de la fiche."),
+                actions=[
+                    ft.TextButton(
+                        "Annuler",
+                        on_click=lambda e: self.page.pop_dialog()),
+                    ft.FilledButton(
+                        "Supprimer", bgcolor=ft.Colors.RED_700,
+                        on_click=supprimer),
+                ])
+            self.page.show_dialog(dlg)
+
         actions = ft.Row([
             ft.IconButton(icon=ft.Icons.ARROW_UPWARD, tooltip="Monter",
                           on_click=lambda e: self._deplacer(sec, -1)),
             ft.IconButton(icon=ft.Icons.ARROW_DOWNWARD, tooltip="Descendre",
                           on_click=lambda e: self._deplacer(sec, +1)),
-            ft.IconButton(icon=ft.Icons.DELETE, tooltip="Supprimer",
-                          icon_color=theme.ATTENTION,
-                          on_click=lambda e: self._supprimer(sec)),
         ], spacing=0)
 
         contenu = ft.Column([
@@ -214,6 +240,11 @@ class EditeurSections:
                                  bgcolor=couleur, border_radius=6,
                                  padding=ft.Padding(8, 2, 8, 2)),
                     lbl_titre_tuile,
+                    ft.IconButton(
+                        icon=ft.Icons.DELETE_OUTLINED,
+                        tooltip="Supprimer cette catégorie",
+                        icon_color=theme.ATTENTION,
+                        on_click=confirmer_suppression),
                 ], spacing=8),
                 subtitle=ft.Text(f"{sec.get('type', 'texte')} · "
                                  f"{sec.get('face', 'recto')}", size=11,
