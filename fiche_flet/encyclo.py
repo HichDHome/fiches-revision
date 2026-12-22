@@ -138,6 +138,20 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
     barre_rech = ft.ProgressBar(visible=False)
     resultats = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
 
+    # Cases de sources, répliquées de l’ancienne interface (sources.json).
+    def sources_disponibles():
+        try:
+            import recherche
+            return recherche.charger_sources().get("sources", {})
+        except Exception:
+            return {}
+
+    disponibles = sources_disponibles() or {
+        "wikipedia_fr": {"actif": True}}
+    cases_sources = {
+        nom: ft.Checkbox(label=nom, value=bool(cfg.get("actif", True)))
+        for nom, cfg in disponibles.items()}
+
     def ouvrir_url(url):
         def travail():
             try:
@@ -155,6 +169,8 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
                 content=ft.Column([
                     ft.Text(it.get("titre", ""), size=13,
                             weight=ft.FontWeight.BOLD),
+                    ft.Text(it.get("source", ""), size=10, color=theme.MUTED,
+                            visible=bool(it.get("source"))),
                     ft.Text(texte[:240] + ("…" if len(texte) > 240 else ""),
                             size=12, color=theme.MUTED),
                     ft.Row([
@@ -183,14 +199,20 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
         except Exception as ex:
             notifier(f"Injection impossible : {ex}", erreur=True)
 
-    def recherche_travail(q):
+    def recherche_travail(q, sources):
         try:
             import recherche
-            res = recherche.chercher(q, ["wikipedia_fr"])
-            items = res.get("wikipedia_fr") or []
+            res = recherche.chercher(q, sources)
+            items = []
+            for nom_source, resultats_source in res.items():
+                for it in resultat_source:
+                    item = dict(it)
+                    item["source"] = nom_source
+                    items.append(item)
             resultats.controls = cartes_resultats(items) or [ft.Text(
                 "Aucun résultat.", size=12, color=theme.MUTED)]
-            lbl_rech.value = f"{len(items)} résultat(s) pour « {q} »."
+            lbl_rech.value = (f"{len(items)} résultat(s) pour « {q} » "
+                              f"({len(res)} source(s)).")
         except Exception as ex:
             lbl_rech.value = f"Recherche impossible : {ex}"
         finally:
@@ -202,11 +224,15 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
         q = (f_recherche.value or "").strip()
         if not q:
             return
+        sources = [n for n, case in cases_sources.items() if case.value]
+        if not sources:
+            notifier("Coche au moins une source de recherche.", erreur=True)
+            return
         lbl_rech.value = f"Recherche de « {q} »…"
         lbl_rech.visible = True
         barre_rech.visible = True
         page.update()
-        threading.Thread(target=recherche_travail, args=(q,),
+        threading.Thread(target=recherche_travail, args=(q, sources),
                          daemon=True).start()
 
     carte_recherche = ft.Container(
@@ -221,6 +247,9 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
                 "Rechercher", icon=ft.Icons.SEARCH,
                 style=theme.style_bouton_secondaire(), expand=True,
                 on_click=lancer_recherche),
+            ft.Text("Sources :", size=12, color=theme.MUTED),
+            ft.Row(list(cases_sources.values()), wrap=True, spacing=4,
+                   run_spacing=4),
             barre_rech, lbl_rech,
             ft.Container(height=1, bgcolor=theme.hexc(theme.LIGNE)),
             resultats,

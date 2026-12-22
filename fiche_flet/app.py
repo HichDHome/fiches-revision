@@ -33,6 +33,22 @@ except Exception:
 VUE_INITIALE = "fiche"
 
 
+def parser_fiche_json(texte):
+    """Parse et normalise un JSON de fiche.
+
+    Retourne ``(data, changements)`` ; lève une exception si le JSON est
+    invalide ou si la structure n’est pas une fiche.
+    """
+    from . import validation
+    if not (texte or "").strip():
+        raise ValueError("JSON vide.")
+    d = json.loads(texte)
+    if not isinstance(d, dict):
+        raise ValueError("Le JSON doit être un objet (dictionnaire).")
+    d, changements, _ = validation.normaliser_fiche(d)
+    return d, changements
+
+
 def _journal_extraction(msg: str):
     """Journal discret des extractions (diagnostic, hors interface)."""
     try:
@@ -596,6 +612,79 @@ def main(page: ft.Page):
         fiches.sort(key=lambda t: -t[2])
         return fiches
 
+    zone_json = {}
+    picker_json = ft.FilePicker()
+
+    def json_resultat(e):
+        if e.files and zone_json.get("champ") is not None:
+            chemin = e.files[0].path
+            try:
+                with open(chemin, encoding="utf-8") as f:
+                    zone_json["champ"].value = f.read()
+                page.update()
+                statut(f"JSON chargé : {os.path.basename(chemin)} — "
+                       "applique pour l’intégrer à la fiche.")
+            except Exception as ex:
+                statut(f"Lecture impossible : {ex}", erreur=True)
+
+    picker_json.on_result = json_resultat
+    page.services.append(picker_json)
+
+    def ouvrir_json_avance(_=None):
+        """Édite le JSON brut de la fiche (réplique de l’onglet avancé)."""
+        f_json = ft.TextField(
+            value=json.dumps(etat["data"], ensure_ascii=False, indent=2),
+            multiline=True, min_lines=16, max_lines=24, expand=True,
+            text_size=12)
+        zone_json["champ"] = f_json
+
+        def appliquer(_=None):
+            try:
+                d, changements = parser_fiche_json(f_json.value)
+            except Exception as ex:
+                statut(f"JSON invalide : {ex}", erreur=True)
+                return
+            etat["data"] = d
+            etat["chemin_json"] = None
+            synchroniser_formulaire()
+            ed.rebuild()
+            rafraichir()
+            page.pop_dialog()
+            statut("JSON appliqué à la fiche."
+                   + (" (migrée)" if changements else ""))
+
+        def recharger(_=None):
+            f_json.value = json.dumps(etat["data"], ensure_ascii=False,
+                                      indent=2)
+            page.update()
+
+        dlg = ft.AlertDialog(
+            modal=True,
+            title=ft.Text("JSON (avancé)", size=18,
+                          weight=ft.FontWeight.BOLD),
+            content=ft.Column([
+                ft.Text("Contenu de la fiche (JSON, éditable)", size=12,
+                        color=theme.MUTED),
+                f_json,
+            ], spacing=8, width=760, height=560),
+            actions=[
+                ft.TextButton("Fermer",
+                              on_click=lambda e: page.pop_dialog()),
+                ft.TextButton("Charger un fichier JSON…",
+                              icon=ft.Icons.FOLDER_OPEN,
+                              on_click=lambda e: picker_json.pick_files(
+                                  dialog_title="Charger un fichier JSON",
+                                  file_type=ft.FilePickerFileType.CUSTOM,
+                                  allowed_extensions=["json"])),
+                ft.TextButton("Recharger depuis le formulaire",
+                              on_click=recharger),
+                ft.FilledButton("Appliquer ce JSON à la fiche",
+                                on_click=appliquer),
+            ])
+        page.show_dialog(dlg)
+        page.update()
+        return dlg
+
     def ouvrir_mes_fiches(_=None):
         fiches = liste_fiches()
         dlg = ft.AlertDialog(
@@ -895,6 +984,11 @@ def main(page: ft.Page):
             ft.OutlinedButton(
                 "Enregistrer", icon=ft.Icons.SAVE,
                 style=theme.style_bouton_contour(), on_click=enregistrer),
+            ft.OutlinedButton(
+                "JSON (avancé)", icon=ft.Icons.DATA_OBJECT,
+                style=theme.style_bouton_contour(),
+                tooltip="Éditer le JSON brut de la fiche",
+                on_click=lambda e: ouvrir_json_avance()),
             ft.FilledTonalButton(
                 "Compléter la fiche", icon=ft.Icons.AUTO_AWESOME,
                 style=theme.style_bouton_secondaire(),

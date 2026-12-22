@@ -158,13 +158,19 @@ CONNECTEURS = {
 # Orchestration
 # ----------------------------------------------------------------------------
 def chercher(requete, noms=None):
-    """Interroge les sources actives (ou celles listées). Retourne {source: résultats}."""
+    """Interroge les sources actives (ou celles listées). Retourne {source: résultats}.
+
+    Quand `noms` est une liste non vide, ce choix explicite prime sur le
+    drapeau « actif » de sources.json ; sinon seules les sources actives
+    sont interrogées (comportement historique).
+    """
     reg = charger_sources()
     res = {}
     for nom, cfg in reg["sources"].items():
-        if noms and nom not in noms:
-            continue
-        if not cfg.get("actif", True):
+        if noms:
+            if nom not in noms:
+                continue
+        elif not cfg.get("actif", True):
             continue
         fn = CONNECTEURS.get(cfg["type"])
         if fn is None:

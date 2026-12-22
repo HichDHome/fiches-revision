@@ -39,6 +39,40 @@ def _installer(paquet, progression=None):
                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
+def ocr_pymupdf(doc, progression=None, dpi=200):
+    """OCR français de chaque page (images rendues via PyMuPDF).
+
+    Déplacé ici depuis l’ancienne interface Tkinter, dont ce module est le
+    seul consommateur.
+    """
+    import io
+
+    import pytesseract
+    from PIL import Image
+
+    exe = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+    pytesseract.pytesseract.tesseract_cmd = exe
+    tessdata = os.path.join(os.environ.get("LOCALAPPDATA",
+                                           os.path.expanduser("~")),
+                            "Fiches-Revision", "tessdata")
+    config = ""
+    if os.path.isdir(tessdata):
+        # Tesseract exige des slashs avant ; pas de guillemets (pas d'espaces)
+        config = "--tessdata-dir " + tessdata.replace("\\", "/")
+    langues = "fra+eng" if os.path.exists(
+        os.path.join(tessdata, "fra.traineddata")) else "eng"
+
+    pages_texte = []
+    for i, page in enumerate(doc, 1):
+        if progression:
+            progression(f"OCR page {i}/{len(doc)}…")
+        pix = page.get_pixmap(dpi=dpi)
+        img = Image.open(io.BytesIO(pix.tobytes("png")))
+        pages_texte.append(pytesseract.image_to_string(
+            img, lang=langues, config=config) or "")
+    return pages_texte
+
+
 def _lire_pdf(chemin, progression=None):
     texte_pages = []
     avec_ocr = False
@@ -55,9 +89,8 @@ def _lire_pdf(chemin, progression=None):
                 texte_pages.append(page.get_text("text") or "")
             total = len(texte_pages)
             if total and sum(len(t.strip()) for t in texte_pages) < 30 * total:
-                # PDF scanné → OCR Tesseract (interface.ocr_pymupdf)
+                # PDF scanné → OCR Tesseract (ocr_pymupdf, ce module)
                 avec_ocr = True
-                from interface import ocr_pymupdf
                 texte_pages = ocr_pymupdf(doc, progression)
     except ImportError:
         try:
