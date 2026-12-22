@@ -157,13 +157,25 @@ CONNECTEURS = {
 # ----------------------------------------------------------------------------
 # Orchestration
 # ----------------------------------------------------------------------------
-def chercher(requete, noms=None):
+def chercher(requete, noms=None, utiliser_cache=True):
     """Interroge les sources actives (ou celles listées). Retourne {source: résultats}.
 
     Quand `noms` est une liste non vide, ce choix explicite prime sur le
     drapeau « actif » de sources.json ; sinon seules les sources actives
     sont interrogées (comportement historique).
+
+    Les résultats sont mis en cache à l'illimité (`cache_recherche`) :
+    une requête déjà connue n'entraîne pas de nouvel appel réseau, sauf
+    `utiliser_cache=False` (rafraîchissement forcé).
     """
+    if utiliser_cache:
+        try:
+            import cache_recherche
+            en_cache = cache_recherche.get_recherche(requete, noms)
+            if en_cache is not None:
+                return en_cache
+        except Exception:
+            pass       # le cache est un appoint, jamais un bloqueur
     reg = charger_sources()
     res = {}
     for nom, cfg in reg["sources"].items():
@@ -182,7 +194,27 @@ def chercher(requete, noms=None):
         except Exception as e:
             res[nom] = []
             print(f"  [!] {nom} indisponible : {e}", file=sys.stderr)
+    if utiliser_cache:
+        try:
+            import cache_recherche
+            cache_recherche.set_recherche(requete, noms, res)
+        except Exception:
+            pass       # le résultat reste utilisable si le cache est inaccessible
     return res
+
+
+def chercher_sans_cache(requete, noms=None):
+    """Force un rafraîchissement : invalide l'entrée puis la renouvelle.
+
+    L'entrée est invalidée d'abord, donc `chercher` la recharge auprès des
+    sources et met le nouveau résultat en cache.
+    """
+    try:
+        import cache_recherche
+        cache_recherche.invalider(requete, noms)
+    except Exception:
+        pass
+    return chercher(requete, noms, utiliser_cache=True)
 
 
 def resume(requete, noms=None, longueur=600):
@@ -219,7 +251,22 @@ def main():
     ap.add_argument("--json", default=None, help="Sauvegarder les résultats en JSON")
     ap.add_argument("--lister", action="store_true",
                     help="Lister les sources du registre")
+    ap.add_argument("--rafraichir", action="store_true",
+                    help="Ignorer le cache et renouveler les résultats")
+    ap.add_argument("--cache", choices=["stats", "vider"], default=None,
+                    help="Stats du cache ou vidage complet du cache")
     args = ap.parse_args()
+
+    if args.cache:
+        import cache_recherche
+        if args.cache == "stats":
+            s = cache_recherche.stats()
+            print(f"Cache : {s['recherches']} recherche(s), "
+                  f"{s['resumes']} résumé(s), {s['articles']} suggestion(s).")
+        else:
+            cache_recherche.vider()
+            print("Cache vidé.")
+        return
 
     if args.lister:
         reg = charger_sources()
@@ -231,7 +278,10 @@ def main():
     if not args.requete:
         ap.error("donne une requête, ou utilise --lister")
     noms = set(args.sources.split(",")) if args.sources else None
-    res = chercher(args.requete, noms)
+    if args.rafraichir:
+        res = chercher_sans_cache(args.requete, noms)
+    else:
+        res = chercher(args.requete, noms)
     afficher(args.requete, res)
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:

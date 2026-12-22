@@ -151,6 +151,9 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
     lbl_rech = ft.Text("", size=12, color=theme.MUTED, visible=False,
                        expand=True)
     barre_rech = ft.ProgressBar(visible=False)
+    btn_tout_encyclo = ft.TextButton(
+        "Tout à l'Encyclo", icon=ft.Icons.PLAYLIST_ADD, visible=False,
+        on_click=lambda e: confirmer_injection_tous(e))
     resultats = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
 
     # Cases de sources, répliquées de l’ancienne interface (sources.json).
@@ -214,13 +217,62 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
         except Exception as ex:
             notifier(f"Injection impossible : {ex}", erreur=True)
 
+    # Derniers résultats de recherche : alimentent le bouton groupé
+    # « Tout à l'Encyclo » (proposition + validation, jamais d'injection
+    # automatique dans le glossaire).
+    derniers_items = []
+
+    def injecter_tous(items, dlg):
+        page.pop_dialog()
+        import memoire
+        ue = get_ue() or "Général"
+        ajoutes, echecs = 0, 0
+        for it in items:
+            try:
+                memoire.injecter_ressource(ue, "definition",
+                                           it.get("titre", ""),
+                                           it.get("texte", ""))
+                ajoutes += 1
+            except Exception:
+                echecs += 1
+        rafraichir_glossaire()
+        if sur_changement:
+            sur_changement()
+        msg = f"{ajoutes} résultat(s) ajouté(s) à l'Encyclo."
+        if echecs:
+            msg += f" {echecs} échec(s)."
+        notifier(msg, erreur=bool(echecs and not ajoutes))
+
+    def confirmer_injection_tous(_=None):
+        if not derniers_items:
+            return
+        dlg = ft.AlertDialog(
+            modal=True,
+            title=ft.Text(f"Ajouter {len(derniers_items)} résultat(s) "
+                          f"à l'Encyclo ?"),
+            content=ft.Text(
+                "Chaque résultat sera injecté comme définition dans le "
+                "glossaire (UE : " + (get_ue() or "Général") + ").\n"
+                "Tu pourras les modifier ou les supprimer ensuite.",
+                width=460),
+            actions=[ft.TextButton("Annuler",
+                                   on_click=lambda e: page.pop_dialog()),
+                     ft.FilledButton(
+                         "Tout ajouter",
+                         on_click=lambda e: injecter_tous(derniers_items,
+                                                          dlg))])
+        page.show_dialog(dlg)
+
     def recherche_travail(q, sources):
+        nonlocal derniers_items
         try:
             import recherche
             res = recherche.chercher(q, sources)
             items = agreger_resultats_recherche(res)
+            derniers_items = items
             resultats.controls = cartes_resultats(items) or [ft.Text(
                 "Aucun résultat.", size=12, color=theme.MUTED)]
+            btn_tout_encyclo.visible = bool(items)
             lbl_rech.value = (f"{len(items)} résultat(s) pour « {q} » "
                               f"({len(res)} source(s)).")
         except Exception as ex:
@@ -260,7 +312,7 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
             ft.Text("Sources :", size=12, color=theme.MUTED),
             ft.Row(list(cases_sources.values()), wrap=True, spacing=4,
                    run_spacing=4),
-            barre_rech, lbl_rech,
+            barre_rech, lbl_rech, btn_tout_encyclo,
             ft.Container(height=1, bgcolor=theme.hexc(theme.LIGNE)),
             resultats,
         ], spacing=10, expand=True,

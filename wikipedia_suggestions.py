@@ -104,17 +104,40 @@ def resume(titre):
     que ``FICHES_PORTAIL=1``, le Portail:Psychologie est consulté avant de
     signaler l'échec. Les tests et appels sans cette variable gardent le
     comportement historique.
+
+    Le résumé est mis en cache à l'illimité : une fiche complétée deux fois
+    ne refait pas d'appel réseau pour le même terme.
     """
     try:
-        return _resume_exact(titre)
+        import cache_recherche
+        en_cache = cache_recherche.get_resume(titre)
+        if en_cache:
+            return en_cache
+    except Exception:
+        pass       # le cache est un appoint, jamais un bloqueur
+    try:
+        resultat = _resume_exact(titre)
     except Exception:
         if _portail_active():
             try:
                 from wikipedia_portail import resume_depuis_portail
-                return resume_depuis_portail(titre)
+                resultat = resume_depuis_portail(titre)
             except Exception:
                 pass
+            else:
+                try:
+                    import cache_recherche
+                    cache_recherche.set_resume(titre, resultat)
+                except Exception:
+                    pass
+                return resultat
         raise
+    try:
+        import cache_recherche
+        cache_recherche.set_resume(titre, resultat)
+    except Exception:
+        pass
+    return resultat
 
 
 def analyser_biographie(texte):
@@ -205,8 +228,18 @@ def rechercher_articles(terme, limite=5):
     La recherche classique est priorisée. Si elle ne donne rien et que le
     Portail est activé, les articles du ``Portail:Psychologie`` sont utilisés
     comme seconde source, toujours filtrés par pertinence.
+
+    Les suggestions sont mises en cache à l'illimité pour ne pas refaire
+    d'appels réseau à chaque complétion de fiche.
     """
     terme = (terme or "").strip()
+    try:
+        import cache_recherche
+        en_cache = cache_recherche.get_articles(terme, limite)
+        if en_cache is not None:
+            return [tuple(s) for s in en_cache]
+    except Exception:
+        pass       # le cache est un appoint, jamais un bloqueur
     requete = terme
     if terme and "psycholog" not in _sans_accents(terme):
         requete = f"{terme} psychologie"
@@ -217,7 +250,13 @@ def rechercher_articles(terme, limite=5):
         d = _get_json("https://fr.wikipedia.org/w/api.php?" + q)
     except Exception:
         if _portail_active():
-            return _repli_portail(terme, limite)
+            suggestions = _repli_portail(terme, limite)
+            try:
+                import cache_recherche
+                cache_recherche.set_articles(terme, limite, suggestions)
+            except Exception:
+                pass
+            return suggestions
         raise
     suggestions = []
     for it in (d.get("query", {}).get("search") or []):
@@ -231,4 +270,10 @@ def rechercher_articles(terme, limite=5):
             suggestions.append((titre, extrait))
     if not suggestions:
         suggestions = _repli_portail(terme, limite)
-    return suggestions[:limite]
+    suggestions = suggestions[:limite]
+    try:
+        import cache_recherche
+        cache_recherche.set_articles(terme, limite, suggestions)
+    except Exception:
+        pass
+    return suggestions
