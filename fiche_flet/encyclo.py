@@ -864,18 +864,19 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
     # rafraîchit au premier affichage
     rafraichir_glossaire()
 
-    def badge_cognition(_=None):
+    def badge_qcm(_=None):
+        """Badge « QCM » : ouvre le QCM de révision du glossaire.
+
+        Si une UE de cognition existe, le QCM est pré-filtré sur cette UE ;
+        sinon il porte sur toutes les UE.
+        """
         import memoire
         candidats = _ues() + [
             e.get("ue") for e in memoire.charger().get("glossaire", {}).values()
         ]
         cible = next((nom for nom in candidats
                       if nom and "cognit" in nom.casefold()), None)
-        if not cible:
-            notifier("Ajoute d’abord une UE de cognition pour lancer ce QCM.",
-                     erreur=True)
-            return
-        f_ue_qcm.value = cible
+        f_ue_qcm.value = cible or "Toutes les UE"
         lancer_qcm()
 
     def badge_cours(_=None):
@@ -900,11 +901,11 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
 
     bandeau = logos.bandeau_encyclo(
         page,
-        actions={"Cognition": badge_cognition, "Cours": badge_cours,
+        actions={"QCM": badge_qcm, "Cours": badge_cours,
                  "Idées": badge_idees, "UE": badge_ue,
                  "Sources": badge_sources},
         tooltips={
-            "Cognition": "Réviser les notions de cognition en QCM",
+            "QCM": "Ouvrir le QCM de révision du glossaire",
             "Cours": "Scanner mes fiches de cours avec Wikipédia",
             "Idées": "Filtrer les notions et idées du glossaire",
             "UE": "Ouvrir la gestion des unités d’enseignement",

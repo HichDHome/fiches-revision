@@ -19,7 +19,7 @@ from . import theme
 
 
 _LOGOS = (
-    (ft.Icons.PSYCHOLOGY, "#FF6C5CE7", "Cognition"),
+    (ft.Icons.PSYCHOLOGY, "#FF6C5CE7", "QCM"),
     (ft.Icons.MENU_BOOK, "#FF00A8E8", "Cours"),
     (ft.Icons.LIGHTBULB, "#FFFFB020", "Idées"),
     (ft.Icons.SCHOOL, "#FF00C989", "UE"),
