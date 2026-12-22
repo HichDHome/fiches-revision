@@ -46,7 +46,7 @@ def parcourt(c, trouve):
             txt = content
         if txt and any(k in str(txt) for k in
                        ("Scanner", "Enregistrer", "Mettre en page", "QCM",
-                        "Nettoyer les entrées indésirables")):
+                        "Nettoyer les entrées indésirables", "Aperçu")):
             trouve.append(str(txt))
         parcourt(content, trouve)
         for sub in getattr(c, "controls", None) or []:
@@ -67,4 +67,48 @@ assert sum("Enregistrer" in t for t in trouve) >= 2, \
 assert any("QCM" in t for t in trouve), "bouton Réviser (QCM) absent"
 assert any("Nettoyer les entrées indésirables" in t for t in trouve), \
     "bouton de nettoyage guidé absent"
-print("UI OK")
+
+
+def texte_controle(c):
+    for cle in ("text", "label", "value", "content"):
+        valeur = c._values.get(cle)
+        if isinstance(valeur, str):
+            return valeur
+        valeur = getattr(c, cle, None)
+        if isinstance(valeur, str):
+            return valeur
+    return ""
+
+
+def walk_controles(c, out, seen=None):
+    if seen is None:
+        seen = set()
+    if isinstance(c, ft.Control):
+        if id(c) in seen:
+            return
+        seen.add(id(c))
+        out.append(c)
+        for cle in ("content", "controls", "actions", "title", "subtitle",
+                    "leading", "trailing"):
+            walk_controles(getattr(c, cle, None), out, seen)
+        for valeur in list(c._values.values()):
+            if isinstance(valeur, (ft.Control, list, tuple)):
+                walk_controles(valeur, out, seen)
+    elif isinstance(c, (list, tuple)):
+        for sub in c:
+            walk_controles(sub, out, seen)
+
+
+tous_controles = []
+walk_controles(page.controls, tous_controles)
+lignes_apercu = [
+    c for c in tous_controles
+    if isinstance(c, ft.Row) and any(
+        isinstance(sub, ft.Text)
+        and "Aperçu (rendu Word" in texte_controle(sub)
+        for sub in (c.controls or []))
+]
+assert len(lignes_apercu) == 1, len(lignes_apercu)
+assert lignes_apercu[0].wrap is False, \
+    "le wrap de la barre d’aperçu doit rester désactivé (régression blanc)"
+print("UI OK, barre d’aperçu sans wrap")

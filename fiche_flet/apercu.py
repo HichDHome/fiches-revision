@@ -398,7 +398,8 @@ def apercu_fiche(data: dict, on_edit=None, on_reorder=None) -> ft.Control:
         if not on_reorder:
             return ft.Column(
                 [pastille] + [section(s, on_edit) for s in sections],
-                spacing=10, expand=True, scroll=ft.ScrollMode.AUTO)
+                spacing=10,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
 
         def deposer(e, cle_cible, index_cible):
             source = getattr(e, "src", None)
@@ -432,13 +433,16 @@ def apercu_fiche(data: dict, on_edit=None, on_reorder=None) -> ft.Control:
             tooltip="Déposer pour ajouter à la fin",
             on_accept=lambda e, cle=cle: deposer(e, cle, len(sections)))
         return ft.Column([pastille] + cartes + [zone_fin],
-                         spacing=10, expand=True, scroll=ft.ScrollMode.AUTO)
+                         spacing=10,
+                         horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
 
     return ft.Column([
         entete_fiche(data, on_edit),
-        ft.Row([face("Recto", "recto", data.get("recto", [])),
-                ft.VerticalDivider(width=1, color=theme.GRIS_LIGNE),
-                face("Verso", "verso", data.get("verso", []))],
-               spacing=10, expand=True,
-               vertical_alignment=ft.CrossAxisAlignment.START),
-    ], spacing=10, expand=True)
+        ft.Row([
+            ft.Container(content=face("Recto", "recto", data.get("recto", [])),
+                         expand=True),
+            ft.VerticalDivider(width=1, color=theme.GRIS_LIGNE),
+            ft.Container(content=face("Verso", "verso", data.get("verso", [])),
+                         expand=True),
+        ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.START),
+    ], spacing=10, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)

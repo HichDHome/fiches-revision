@@ -74,6 +74,16 @@ assert DATA["recto"][3]["texte"] == "nouvelle attention"
 assert len(appels) == 4, appels
 print("OK tableau, liste, paragraphe et attention éditables")
 
+# La feuille doit avoir un seul défilement (celui de son conteneur parent).
+# Les anciennes zones expand/scroll imbriquées pouvaient la laisser blanche.
+structure = apercu.apercu_fiche(DATA, on_reorder=lambda: None)
+assert structure.expand is not True
+assert not walk_all(
+    structure,
+    lambda c: isinstance(c, ft.Column) and c.scroll == ft.ScrollMode.AUTO,
+    [])
+print("OK mise en page de l’aperçu sans défilements imbriqués")
+
 # Sans callback, l’aperçu reste en lecture seule pour les autres usages.
 lecture_seule = apercu.apercu_fiche(DATA)
 assert not walk_all(lecture_seule, lambda c: isinstance(c, ft.TextField), [])

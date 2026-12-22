@@ -101,7 +101,9 @@ def main(page: ft.Page):
             "chemin_json": None}
 
     # ------------------------------------------------------------ aperçu
-    panneau_apercu = ft.Column(expand=True, scroll=ft.ScrollMode.AUTO)
+    panneau_apercu = ft.Column(
+        expand=True, scroll=ft.ScrollMode.AUTO,
+        horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
 
     def synchroniser():
         """Recopie les champs du formulaire dans la fiche en mémoire."""
@@ -144,9 +146,26 @@ def main(page: ft.Page):
                     expand=True),
                 expand=True, alignment=ft.Alignment.CENTER)]
         else:
-            panneau_apercu.controls = [apercu.apercu_fiche(
-                d, on_edit=modification_apercu,
-                on_reorder=reordonner_apercu)]
+            try:
+                contenu_apercu = apercu.apercu_fiche(
+                    d, on_edit=modification_apercu,
+                    on_reorder=reordonner_apercu)
+            except Exception as ex:
+                _journal_extraction(f"ERREUR rendu aperçu : {ex}")
+                contenu_apercu = ft.Container(
+                    content=ft.Column([
+                        ft.Text("L’aperçu ne peut pas être affiché.",
+                                size=14, weight=ft.FontWeight.BOLD,
+                                color=theme.DANGER),
+                        ft.Text(
+                            "La fiche est enregistrée. Réessaie de la rouvrir "
+                            "ou vérifie sa structure.", size=12,
+                            color=theme.MUTED),
+                        ft.Text(str(ex), size=11, color=theme.MUTED,
+                                selectable=True),
+                    ], spacing=8),
+                    padding=20)
+            panneau_apercu.controls = [contenu_apercu]
         page.update()
 
     def statut(msg: str, erreur: bool = False):
@@ -921,31 +940,27 @@ def main(page: ft.Page):
         border=theme.bordure(1, theme.LIGNE),
         shadow=theme.OMBRE_PAPIER_SOMBRE, expand=True)
 
+    barre_apercu = ft.Row([
+        ft.Text("Aperçu (rendu Word, en temps réel)",
+                size=12, color=theme.MUTED, expand=True),
+        ft.OutlinedButton(
+            "Enregistrer", icon=ft.Icons.SAVE,
+            on_click=lambda e: enregistrer()),
+        ft.FilledTonalButton(
+            "Mettre en page", icon=ft.Icons.AUTO_AWESOME,
+            on_click=mettre_en_page),
+    ], spacing=8, wrap=False,
+        alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
     conteneur_fiche = ft.Container(
         content=ft.Column([
             barre_actions,
             ft.ResponsiveRow([
                 ft.Container(content=carte_form,
-                             col={"xs": 10, "md": 5, "lg": 4}),
-                ft.Container(content=ft.ResponsiveRow([
-                    ft.Container(content=ft.Column([
-                        ft.Row([
-                            ft.Text("Aperçu (rendu Word, en temps réel)",
-                                    size=12, color=theme.MUTED, expand=True),
-                            ft.OutlinedButton(
-                                "Enregistrer", icon=ft.Icons.SAVE,
-                                on_click=lambda e: enregistrer()),
-                            ft.FilledTonalButton(
-                                "Mettre en page", icon=ft.Icons.AUTO_AWESOME,
-                                on_click=mettre_en_page),
-                        ], spacing=8, wrap=True,
-                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                        feuille,
-                    ], spacing=8, expand=True),
-                        col={"xs": 10, "lg": 8}, expand=True),
-                ], columns=10, spacing=0, expand=True,
-                   alignment=ft.MainAxisAlignment.CENTER),
-                    col={"xs": 10, "md": 5, "lg": 6}, expand=True),
+                             col={"xs": 10, "md": 10, "lg": 4}),
+                ft.Container(
+                    content=ft.Column([barre_apercu, feuille],
+                                      spacing=8, expand=True),
+                    col={"xs": 10, "md": 10, "lg": 6}),
             ], columns=10, spacing=16, expand=True,
                vertical_alignment=ft.CrossAxisAlignment.START),
         ], spacing=12, expand=True),
@@ -983,7 +998,12 @@ def main(page: ft.Page):
             conteneur.visible = cle == nom
         for cle, bouton in boutons_vues.items():
             bouton.style = style_bouton_vue(cle == nom)
-        if nom in rafraichisseurs:
+        if nom == "fiche":
+            # La vue peut avoir été masquée pendant l’extraction ou le
+            # chargement : reconstruire l’aperçu à son retour à l’écran.
+            maj_ues_fiche()
+            rafraichir()
+        elif nom in rafraichisseurs:
             rafraichisseurs[nom]()
         page.update()
 
