@@ -27,7 +27,7 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
     f_recherche = ft.TextField(
         label="Rechercher sur Wikipédia", hint_text="Terme ou concept…",
         expand=True, on_submit=lambda e: lancer_recherche())
-    lbl_rech = ft.Text("", size=12, color=theme.GRIS_TEXTE, visible=False,
+    lbl_rech = ft.Text("", size=12, color=theme.MUTED, visible=False,
                        expand=True)
     barre_rech = ft.ProgressBar(visible=False)
     resultats = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
@@ -50,7 +50,7 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
                     ft.Text(it.get("titre", ""), size=13,
                             weight=ft.FontWeight.BOLD),
                     ft.Text(texte[:240] + ("…" if len(texte) > 240 else ""),
-                            size=12, color=theme.GRIS_TEXTE),
+                            size=12, color=theme.MUTED),
                     ft.Row([
                         ft.TextButton("Ouvrir l'article",
                                       on_click=lambda e, u=url:
@@ -60,8 +60,8 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
                             on_click=lambda e, it=it: injecter(it)),
                     ], spacing=0),
                 ], spacing=4),
-                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-                border_radius=10, padding=12))
+                bgcolor=theme.PANEL_HAUT,
+                border_radius=12, padding=12))
         return cartes
 
     def injecter(it):
@@ -83,7 +83,7 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
             res = recherche.chercher(q, ["wikipedia_fr"])
             items = res.get("wikipedia_fr") or []
             resultats.controls = cartes_resultats(items) or [ft.Text(
-                "Aucun résultat.", size=12, color=theme.GRIS_TEXTE)]
+                "Aucun résultat.", size=12, color=theme.MUTED)]
             lbl_rech.value = f"{len(items)} résultat(s) pour « {q} »."
         except Exception as ex:
             lbl_rech.value = f"Recherche impossible : {ex}"
@@ -115,8 +115,8 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
             ft.Divider(),
             resultats,
         ], spacing=10, expand=True),
-        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12,
-        padding=16, shadow=theme.OMBRE_CARTE)
+        bgcolor=theme.PANEL, border_radius=16,
+        padding=18, shadow=theme.OMBRE_CARTE_SOMBRE)
 
     # ---------------------------------------------------------- glossaire
     stats = ft.Row(spacing=16)
@@ -142,8 +142,8 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
         def pastille(valeur, label):
             return ft.Column([
                 ft.Text(str(valeur), size=17, weight=ft.FontWeight.BOLD,
-                        color=theme.hexc(theme.BLEU)),
-                ft.Text(label, size=10, color=theme.GRIS_TEXTE),
+                        color=theme.hexc(theme.ACCENT)),
+                ft.Text(label, size=10, color=theme.MUTED),
             ], spacing=0)
         stats.controls = [
             pastille(fiches, "fiches"), pastille(len(entrees), "termes"),
@@ -288,23 +288,23 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
                             modifier_entree(c, en)),
                         ft.Container(
                             content=ft.Text(f"×{occ}", size=10,
-                                            color=theme.hexc(theme.TEAL),
+                                            color=theme.hexc(theme.VERT),
                                             weight=ft.FontWeight.BOLD),
-                            bgcolor="#FFE6F4F2", border_radius=99,
+                            bgcolor="#FF173A38", border_radius=99,
                             padding=ft.Padding(8, 2, 8, 2)),
                     ]),
                     ft.Text((ue + " · ") if ue else "", size=10,
-                            color=theme.GRIS_TEXTE, visible=bool(ue)),
+                            color=theme.MUTED, visible=bool(ue)),
                     ft.Text(definition, size=12, selectable=True),
                 ], spacing=3),
-                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-                border_radius=10, padding=ft.Padding(12, 8, 12, 8)))
+                bgcolor=theme.PANEL_HAUT,
+                border_radius=12, padding=ft.Padding(12, 8, 12, 8)))
         liste_glossaire.controls = cartes or [ft.Text(
             "Aucune entrée. Génére des fiches ou complète depuis Wikipédia.",
-            size=12, color=theme.GRIS_TEXTE)]
+            size=12, color=theme.MUTED)]
         maj_barre_gestion()
 
-    lbl_selection = ft.Text("", size=11, color=theme.GRIS_TEXTE)
+    lbl_selection = ft.Text("", size=11, color=theme.MUTED)
     btn_supprimer = ft.TextButton(
         "Supprimer la sélection", icon=ft.Icons.DELETE_OUTLINED,
         on_click=lambda e: confirmer_suppression(dict(selection)))
@@ -323,7 +323,7 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
     # ------------------------------------- scan Wikipédia de toutes les fiches
     scan_controls = []
     if scan_toutes:
-        lbl_scan = ft.Text("", size=12, color=theme.GRIS_TEXTE, visible=False,
+        lbl_scan = ft.Text("", size=12, color=theme.MUTED, visible=False,
                            expand=True)
         barre_scan = ft.ProgressBar(visible=False)
         btn_scan = ft.FilledTonalButton(
@@ -378,15 +378,15 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
             ft.Divider(),
             liste_glossaire,
         ], spacing=10, expand=True),
-        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12,
-        padding=16, shadow=theme.OMBRE_CARTE, expand=True)
+        bgcolor=theme.PANEL, border_radius=16,
+        padding=18, shadow=theme.OMBRE_CARTE_SOMBRE, expand=True)
 
     # rafraîchit au premier affichage
     rafraichir_glossaire()
 
     vue = ft.ResponsiveRow([
-        ft.Container(content=carte_recherche, col={"xs": 10, "md": 4}),
-        ft.Container(content=carte_glossaire, col={"xs": 10, "md": 6}),
-    ], columns=10, spacing=14, expand=True,
+        ft.Container(content=carte_recherche, col={"xs": 10, "md": 5, "lg": 4}),
+        ft.Container(content=carte_glossaire, col={"xs": 10, "md": 5, "lg": 6}),
+    ], columns=10, spacing=16, expand=True,
        vertical_alignment=ft.CrossAxisAlignment.START)
     return vue, rafraichir_glossaire

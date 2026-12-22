@@ -87,10 +87,10 @@ def main(page: ft.Page):
     page.title = "Fiches-Révision — aperçu live"
     page.padding = 0
     try:
-        page.window.width = 1366
-        page.window.height = 860
-        page.window.min_width = 1100
-        page.window.min_height = 700
+        page.window.width = 1440
+        page.window.height = 900
+        page.window.min_width = 760
+        page.window.min_height = 620
     except Exception:
         pass
 
@@ -119,13 +119,13 @@ def main(page: ft.Page):
             panneau_apercu.controls = [ft.Container(
                 content=ft.Column([
                     ft.Icon(ft.Icons.DESKTOP_WINDOWS_OUTLINED, size=40,
-                            color=theme.GRIS_LIGNE),
+                            color=theme.LIGNE),
                     ft.Text("Ton aperçu apparaîtra ici", size=14,
-                            weight=ft.FontWeight.BOLD, color=theme.GRIS_TEXTE),
+                            weight=ft.FontWeight.BOLD, color=theme.MUTED),
                     ft.Text("Ouvre une fiche depuis « Mes fiches » ou "
                             "extrais un document de cours pour la voir "
                             "mise en page, comme le .docx.",
-                            size=12, color=theme.GRIS_TEXTE,
+                            size=12, color=theme.MUTED,
                             text_align=ft.TextAlign.CENTER),
                 ], spacing=10, horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                     expand=True),
@@ -201,13 +201,13 @@ def main(page: ft.Page):
 
     # ---------------------------------------------------------- documents
     docs = {"chemins": []}
-    lbl_docs = ft.Text("Aucun document", size=12, color=theme.GRIS_TEXTE)
+    lbl_docs = ft.Text("Aucun document", size=12, color=theme.MUTED)
     cases_extraction = {c: ft.Checkbox(label=c, value=True)
                         for c in ("notions", "définitions", "théories",
                                   "auteurs", "courants")}
-    lbl_travail = ft.Text("", size=12, color=theme.GRIS_TEXTE, visible=False,
+    lbl_travail = ft.Text("", size=12, color=theme.MUTED, visible=False,
                           expand=True)
-    barre = ft.ProgressBar(color=theme.hexc(theme.BLEU), visible=False)
+    barre = ft.ProgressBar(color=theme.hexc(theme.ACCENT), visible=False)
 
     picker_docs = ft.FilePicker()
 
@@ -333,8 +333,8 @@ def main(page: ft.Page):
             barre,
             lbl_travail,
         ], spacing=10),
-        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12, padding=14,
-        shadow=theme.OMBRE_CARTE)
+        bgcolor=theme.PANEL, border_radius=16, padding=14,
+        shadow=theme.OMBRE_CARTE_SOMBRE)
 
     # ------------------------------------------------------- fiches
     # Le JSON est un détail technique : l'utilisateur ne le voit jamais.
@@ -468,11 +468,11 @@ def main(page: ft.Page):
                 title=ft.Text(os.path.splitext(nom)[0], size=13),
                 subtitle=ft.Text(
                     "prête à modifier" if js else "source absente",
-                    size=11, color=theme.GRIS_TEXTE),
+                    size=11, color=theme.MUTED),
                 trailing=ft.IconButton(
                     icon=ft.Icons.DELETE_OUTLINED,
                     tooltip="Supprimer cette fiche",
-                    icon_color=theme.ATTENTION,
+                    icon_color=theme.DANGER,
                     on_click=fabrique_suppression(nom, js)),
                 on_click=fabrique_clic(js))
             for nom, js, _mt in fiches]
@@ -480,7 +480,7 @@ def main(page: ft.Page):
             tuiles or [ft.Text(
                 "Aucune fiche pour le moment — extrais un document de "
                 "cours puis génère ta première fiche.",
-                size=12, color=theme.GRIS_TEXTE)],
+                size=12, color=theme.MUTED)],
             scroll=ft.ScrollMode.AUTO, width=520, height=360, spacing=2)
         page.show_dialog(dlg)
 
@@ -562,8 +562,8 @@ def main(page: ft.Page):
             ], spacing=4),
             ed.construire(),
         ], spacing=8),
-        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12, padding=14,
-        shadow=theme.OMBRE_CARTE)
+        bgcolor=theme.PANEL, border_radius=16, padding=14,
+        shadow=theme.OMBRE_CARTE_SOMBRE)
 
     # ------------------------------------- complétion Wikipédia (partagée)
     def completer_wiki_travail():
@@ -639,8 +639,8 @@ def main(page: ft.Page):
         threading.Thread(target=scanner_travail, daemon=True).start()
 
     boutons = ft.Row([
-        ft.FilledButton("Mes fiches", icon=ft.Icons.FOLDER_OPEN,
-                        style=theme.STYLE_BOUTON, on_click=ouvrir_mes_fiches),
+        ft.OutlinedButton("Mes fiches", icon=ft.Icons.FOLDER_OPEN,
+                          style=theme.STYLE_BOUTON, on_click=ouvrir_mes_fiches),
         ft.OutlinedButton("Enregistrer", icon=ft.Icons.SAVE,
                           style=theme.STYLE_BOUTON,
                           on_click=enregistrer),
@@ -656,8 +656,8 @@ def main(page: ft.Page):
                                      "de la fiche et produit de la data "
                                      "dans l'Encyclo",
                              on_click=scanner),
-        ft.FilledTonalButton("Générer le .docx", icon=ft.Icons.PRINT,
-                             style=theme.STYLE_BOUTON, on_click=generer),
+        ft.FilledButton("Générer le .docx", icon=ft.Icons.PRINT,
+                        style=theme.style_bouton_primaire(), on_click=generer),
     ], spacing=8, wrap=True, run_spacing=8)
 
     carte_form = ft.Container(
@@ -673,17 +673,10 @@ def main(page: ft.Page):
             ft.Divider(),
             boutons,
         ], spacing=12, scroll=ft.ScrollMode.AUTO),
-        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, border_radius=12, padding=18,
-        shadow=theme.OMBRE_CARTE)
+        bgcolor=theme.PANEL, border_radius=16, padding=18,
+        shadow=theme.OMBRE_CARTE_SOMBRE)
 
     # ------------------------------------------------------------ layout
-    def basculer_theme(_=None):
-        page.theme_mode = (ft.ThemeMode.DARK if
-                           page.theme_mode == ft.ThemeMode.LIGHT
-                           else ft.ThemeMode.LIGHT)
-        page.bgcolor = None
-        page.update()
-
     # ------------------------------------------------------- vue Encyclo
     # Synchro entre les vues : toute modification de la mémoire (glossaire,
     # UE, génération, complétion Wikipédia…) est répercutée sur les trois
@@ -714,23 +707,24 @@ def main(page: ft.Page):
     # l'aperçu est présenté comme une feuille de papier posée sur le bureau
     feuille = ft.Container(
         content=panneau_apercu,
-        bgcolor=theme.CARTE, border_radius=14, padding=20,
-        shadow=theme.OMBRE_PAPIER, expand=True)
+        bgcolor=theme.CARTE, border_radius=18, padding=24,
+        border=theme.bordure(1, theme.LIGNE),
+        shadow=theme.OMBRE_PAPIER_SOMBRE, expand=True)
 
     conteneur_fiche = ft.Container(
         content=ft.ResponsiveRow([
-            ft.Container(content=carte_form, col={"xs": 10, "md": 4}),
+            ft.Container(content=carte_form, col={"xs": 10, "md": 5, "lg": 4}),
             ft.Container(content=ft.Column([
                 ft.Text("Aperçu (rendu Word, en temps réel)", size=12,
-                        color=theme.GRIS_TEXTE),
+                        color=theme.MUTED),
                 feuille,
             ], spacing=8, expand=True),
-                col={"xs": 10, "md": 6}, expand=True),
-        ], columns=10, spacing=14, expand=True,
+                col={"xs": 10, "md": 5, "lg": 6}, expand=True),
+        ], columns=10, spacing=16, expand=True,
            vertical_alignment=ft.CrossAxisAlignment.START),
-        padding=16, expand=True)
+        padding=18, expand=True)
     conteneur_encyclo = ft.Container(
-        content=vue_encyclo, padding=16, expand=True, visible=False)
+        content=vue_encyclo, padding=18, expand=True, visible=False)
 
     # ---------------------------------------------------------- vue UE
     from . import ues as module_ues
@@ -739,7 +733,7 @@ def main(page: ft.Page):
         sur_changement=lambda: notifier_changement())
     raf["ue"] = raf_ues
     conteneur_ues = ft.Container(
-        content=vue_ues, padding=16, expand=True, visible=False)
+        content=vue_ues, padding=18, expand=True, visible=False)
 
     # sélecteur de vues dans l'en-tête
     vues = {"fiche": conteneur_fiche, "encyclo": conteneur_encyclo,
@@ -751,10 +745,10 @@ def main(page: ft.Page):
 
     def style_bouton_vue(active):
         return ft.ButtonStyle(
-            shape=ft.RoundedRectangleBorder(radius=10),
-            bgcolor=(ft.Colors.WHITE if active else "#2EFFFFFF"),
-            color=theme.hexc(theme.BLEU_NUIT) if active else ft.Colors.WHITE,
-            padding=ft.Padding(16, 6, 16, 6))
+            shape=ft.RoundedRectangleBorder(radius=12),
+            bgcolor=(theme.ACCENT if active else "#26FFFFFF"),
+            color=(theme.FOND if active else theme.TEXTE),
+            padding=ft.Padding(18, 7, 18, 7))
 
     def basculer_vue(nom):
         vue_courante["nom"] = nom
@@ -773,23 +767,20 @@ def main(page: ft.Page):
         boutons_vues[nom] = b
         return b
 
-    # en-tête en dégradé (même famille que le bandeau de la fiche)
+    # en-tête sombre inspirée du panneau de bureau
     entete = ft.Container(
-        gradient=theme.dégradé_entete(),
-        padding=ft.Padding(22, 12, 22, 12),
+        gradient=theme.dégradé_entete_app(),
+        padding=ft.Padding(24, 14, 24, 14),
         content=ft.Row([
             ft.Column([
-                ft.Text("Fiches-Révision", size=19,
+                ft.Text("Fiches-Révision", size=20,
                         weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
                 ft.Text("fiches de révision · aperçu live", size=11,
-                        color="#FFD9E2EC"),
+                        color="#FF9AA3B8"),
             ], spacing=1, expand=True),
             bouton_vue("fiche", "Fiche"),
             bouton_vue("encyclo", "Encyclo"),
             bouton_vue("ue", "UE"),
-            ft.IconButton(icon=ft.Icons.DARK_MODE, icon_color=ft.Colors.WHITE,
-                          tooltip="Thème sombre / clair",
-                          on_click=basculer_theme),
         ]))
 
     page.add(entete)

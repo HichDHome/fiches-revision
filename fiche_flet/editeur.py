@@ -114,12 +114,12 @@ class EditeurSections:
             self.liste.controls.append(ft.Container(
                 content=ft.Text(face.upper(), size=11,
                                 weight=ft.FontWeight.BOLD,
-                                color=theme.GRIS_TEXTE),
+                                color=theme.MUTED),
                 padding=ft.Padding(0, 6, 0, 0)))
             if not secs:
                 self.liste.controls.append(ft.Text("(aucune section)",
                                                    size=12,
-                                                   color=theme.GRIS_TEXTE))
+                                                   color=theme.MUTED))
             for s in secs:
                 self.liste.controls.append(self._tuile(s))
 
@@ -174,14 +174,14 @@ class EditeurSections:
                 content=ft.IconButton(
                     icon=(ft.Icons.AUTO_AWESOME if hexval is None
                           else ft.Icons.LENS),
-                    icon_color=(theme.hexc(theme.GRIS_TEXTE) if hexval is None
+                    icon_color=(theme.hexc(theme.MUTED) if hexval is None
                                 else theme.hexc(hexval)),
                     icon_size=20,
                     tooltip=nom + (" (couleur du n°)" if hexval is None
                                    else ""),
                     on_click=lambda e, h=hexval:
                     self._changer_couleur(sec, h)),
-                border=theme.bordure(2, theme.BLEU) if actif else None,
+                border=theme.bordure(2, theme.ACCENT) if actif else None,
                 border_radius=6, padding=2))
         f_hex = ft.TextField(
             value=theme.couleur_section(sec), label="Hex", width=110,
@@ -189,7 +189,7 @@ class EditeurSections:
             on_change=self._champ_hex(sec))
         rangee_couleur = ft.Row(
             [ft.Text("Couleur du bandeau", size=12,
-                     color=theme.GRIS_TEXTE)] + pastilles + [f_hex],
+                     color=theme.MUTED)] + pastilles + [f_hex],
             spacing=4, wrap=True, run_spacing=4)
 
         corps = self._editeur_contenu(sec)
@@ -249,18 +249,18 @@ class EditeurSections:
                     ft.IconButton(
                         icon=ft.Icons.DELETE_OUTLINED,
                         tooltip="Supprimer cette catégorie",
-                        icon_color=theme.ATTENTION,
+                        icon_color=theme.DANGER,
                         on_click=confirmer_suppression),
                 ], spacing=8),
                 subtitle=ft.Text(f"{sec.get('type', 'texte')} · "
                                  f"{sec.get('face', 'recto')}", size=11,
-                                 color=theme.GRIS_TEXTE),
+                                 color=theme.MUTED),
                 expanded=id(sec) in self.ouverts,
                 on_change=lambda e, sec=sec: self._sur_expansion(sec, e),
                 controls=[contenu],
             ),
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH, border_radius=8,
-            border=theme.bordure(1, theme.GRIS_LIGNE))
+            bgcolor=theme.PANEL_HAUT, border_radius=8,
+            border=theme.bordure(1, theme.LIGNE))
 
     def _editeur_table(self, sec):
         """Tableau ligne par ligne : chaque ligne a des cellules éditables
@@ -322,7 +322,7 @@ class EditeurSections:
                                 on_click=lambda e, i=i:
                                 self._supprimer_ligne(sec, i)),
                         ], spacing=4),
-                    bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
+                    bgcolor=theme.PANEL_HAUT,
                     border_radius=8, padding=8))
             zone_lignes.controls.append(ft.TextButton(
                 "＋ Ajouter une ligne",
@@ -381,7 +381,7 @@ class EditeurSections:
                 title=ft.Text(s.get("titre") or "(sans titre)", size=13),
                 subtitle=ft.Text(
                     f"{face} · {len(s.get('lignes', []))} ligne(s)",
-                    size=11, color=theme.GRIS_TEXTE),
+                    size=11, color=theme.MUTED),
                 on_click=fabrique(s))
             for face, s in cibles]
         dlg = ft.AlertDialog(
@@ -507,7 +507,7 @@ class EditeurSections:
                 title=ft.Text(titre, size=13, weight=ft.FontWeight.BOLD),
                 subtitle=ft.Text(
                     extrait[:160] + ("…" if len(extrait) > 160 else ""),
-                    size=11, color=theme.GRIS_TEXTE),
+                    size=11, color=theme.MUTED),
                 on_click=choisir(titre))
             for titre, extrait in suggestions]
         dlg = ft.AlertDialog(
@@ -518,7 +518,7 @@ class EditeurSections:
                     "Utiliser ce lien", icon=ft.Icons.LINK,
                     on_click=lambda e: utiliser_lien())], spacing=8),
                 ft.Text("Ou choisis parmi les articles les plus pertinents :",
-                        size=12, color=theme.GRIS_TEXTE),
+                        size=12, color=theme.MUTED),
                 *tuiles,
             ], spacing=6, scroll=ft.ScrollMode.AUTO, width=560, height=360),
             actions=[ft.TextButton(
@@ -583,7 +583,7 @@ class EditeurSections:
         note = (
             ft.Text(
                 f"Années ajoutées au titre : {suffixe} — dates retirées du texte",
-                size=11, italic=True, color=theme.GRIS_TEXTE)
+                size=11, italic=True, color=theme.MUTED)
             if nouveau_terme else ft.Container())
         dlg = ft.AlertDialog(
             modal=True,
@@ -670,7 +670,7 @@ class EditeurSections:
                     zone.controls.append(ft.Container(
                         content=ft.Column([
                             ft.Text(f"« {terme} » est dans ton Encyclo :",
-                                    size=11, color=theme.GRIS_TEXTE),
+                                    size=11, color=theme.MUTED),
                             ft.Text(d[:110] + ("…" if len(d) > 110 else ""),
                                     size=11, italic=True),
                             ft.TextButton(
@@ -678,7 +678,7 @@ class EditeurSections:
                                 on_click=lambda e, c=cle, d=d:
                                 appliquer(c, d)),
                         ], spacing=2),
-                        bgcolor="#FFE6F4F2", border_radius=8, padding=8))
+                        bgcolor="#FF173A38", border_radius=8, padding=8))
                     break
             return zone, maj
 

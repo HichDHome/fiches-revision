@@ -2,13 +2,14 @@
 """
 Palette commune de Fiches-Révision.
 
-Source de vérité partagée par :
-  - l'interface Flet (fenêtre de l'application) ;
-  - l'aperçu live des fiches ;
-  - (plus tard) le skin Rainmeter, via Variables.inc généré.
+Deux identités :
+  - l'application (fenêtre, cartes, boutons) adopte le look sombre du
+    panneau de bureau Ziskbit (fond #1B1F2E, cartes #232838, accent
+    #7C8BFF) ;
+  - l'aperçu de la fiche reste un « papier » clair, fidèle au .docx
+    (bandes de sections, filets et textes sombres inchangés).
 
-Les couleurs des SECTIONS viennent directement de generateur_docx.py :
-l'aperçu est donc toujours fidèle au .docx généré.
+Source de vérité partagée par l'interface Flet et l'aperçu live.
 """
 import os
 import sys
@@ -16,40 +17,71 @@ import sys
 import flet as ft
 
 # ---------------------------------------------------------------- palette UI
-BLEU = "#4960EE"        # couleur d'accent (boutons, titres)
-TEAL = "#219991"        # accent secondaire (bordures « astuce »)
-PAPIER = "#F8FAFF"      # fond de page (mode clair)
-ENCRE = "#182742"       # texte principal
-GRIS_TEXTE = "#69778F"  # texte secondaire
-GRIS_LIGNE = "#DDE4F0"  # séparateurs, bordures de cartes
-CARTE = "#FFFFFF"       # fond des cartes
+# Sombre, inspirée de ZiskbitPanel.ini (mode sombre du panneau de bureau)
+FOND = "#1B1F2E"        # fond de fenêtre
+PANEL = "#232838"       # cartes
+PANEL_HAUT = "#2A3044"  # cartes imbriquées / rangées
+TEXTE = "#E8EAF2"       # texte principal
+MUTED = "#9AA3B8"       # texte secondaire
+ACCENT = "#7C8BFF"      # accent (boutons, titres, progression)
+LIGNE = "#363E55"       # filet / bordure sur fond sombre
+VERT = "#3FBF8F"        # accent secondaire (teal du panneau)
+DANGER = "#F0798F"      # suppression / erreur
 
 # ------------------------------------------------- couleurs des sections docx
 # réutilisées telles quelles : aperçu == rendu Word garanti
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from generateur_docx import COULEURS_SECTIONS, COULEUR_DEFAUT, couleur_section  # noqa: E402,F401
 
-ATTENTION = "#C01E2D"   # bloc « attention »
-BLEU_NUIT = "#1F3A5F"   # bandeau de titre de la fiche
+# ------------------------------------------------ palette « papier » (aperçu)
+# conservée pour le rendu fidèle de la fiche dans l'aperçu
+PAPIER = "#F8FAFF"      # fond de page (mode clair, héritage)
+CARTE = "#FFFFFF"       # feuille de fiche dans l'aperçu
+ENCRE = "#182742"       # texte principal sur papier
+GRIS_TEXTE = "#69778F"  # texte secondaire sur papier
+GRIS_LIGNE = "#DDE4F0"  # filets sur papier
+BLEU = "#4960EE"        # accent du bandeau de fiche (docx)
+TEAL = "#219991"        # accent secondaire du bandeau de fiche
+ATTENTION = "#C01E2D"   # bloc « attention » sur papier clair
+BLEU_NUIT = "#1F3A5F"   # bandeau de titre de la fiche (docx)
 
 # ------------------------------------------------------------- ombres douces
-# épuré : ombres larges et très légères (pas d'effet « flottant » agressif)
 OMBRE_CARTE = ft.BoxShadow(blur_radius=18, color="#12000000",
                            offset=ft.Offset(0, 4))
 OMBRE_PAPIER = ft.BoxShadow(blur_radius=30, color="#1C000000",
                             offset=ft.Offset(0, 8))
+# ombres pour l'interface sombre
+OMBRE_CARTE_SOMBRE = ft.BoxShadow(blur_radius=24, color="#80000000",
+                                  offset=ft.Offset(0, 8))
+OMBRE_PAPIER_SOMBRE = ft.BoxShadow(blur_radius=36, color="#90000000",
+                                   offset=ft.Offset(0, 12))
 
 # boutons : coins arrondis, hauteur confortable
 STYLE_BOUTON = ft.ButtonStyle(
-    shape=ft.RoundedRectangleBorder(radius=10),
-    padding=ft.Padding(18, 10, 18, 10),
+    shape=ft.RoundedRectangleBorder(radius=12),
+    padding=ft.Padding(20, 10),
     elevation=1)
 
 
-def dégradé_entete() -> ft.LinearGradient:
-    """Dégradé bleu nuit → accent, pour les bandeaux (fiche, fenêtre)."""
+def style_bouton_primaire():
+    """Bouton d'action principale (accent du panneau, texte foncé)."""
+    return ft.ButtonStyle(
+        shape=ft.RoundedRectangleBorder(radius=12),
+        bgcolor=ACCENT, color=FOND,
+        padding=ft.Padding(20, 10), elevation=1)
+
+
+def dégradé_entete():
+    """Dégradé bleu nuit → accent, pour le bandeau de la fiche (docx)."""
     return ft.LinearGradient(
         colors=[hexc(BLEU_NUIT), hexc(BLEU)],
+        begin=ft.Alignment(-1.0, -1.0), end=ft.Alignment(1.0, 1.0))
+
+
+def dégradé_entete_app():
+    """Dégradé sombre de l'en-tête de l'application (panneau Ziskbit)."""
+    return ft.LinearGradient(
+        colors=[hexc("#10121C"), hexc("#1A1430")],
         begin=ft.Alignment(-1.0, -1.0), end=ft.Alignment(1.0, 1.0))
 
 
@@ -73,14 +105,14 @@ def texte_sur(couleur_hex: str) -> str:
 
 
 def appliquer_theme(page: ft.Page) -> None:
-    """Thème clair/sombre de l'application, palette Fiches-Révision."""
+    """Thème sombre de l'application, accent du panneau Ziskbit."""
     page.theme = ft.Theme(
-        color_scheme_seed=BLEU,
+        color_scheme_seed=ACCENT,
         font_family="Segoe UI",
     )
     page.dark_theme = ft.Theme(
-        color_scheme_seed=BLEU,
+        color_scheme_seed=ACCENT,
         font_family="Segoe UI",
     )
-    page.theme_mode = ft.ThemeMode.LIGHT
-    page.bgcolor = PAPIER
+    page.theme_mode = ft.ThemeMode.DARK
+    page.bgcolor = FOND
