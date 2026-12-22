@@ -87,15 +87,27 @@ def corps_table(sec: dict, couleur: str) -> ft.Control:
     colonnes = sec.get("colonnes", [])
     if not colonnes:
         return ft.Container()
+    n = len(colonnes)
+
+    def cellule_texte(c):
+        return "" if c is None else str(c)
+
     tete = ft.DataRow(cells=[
-        ft.DataCell(ft.Text(str(c), weight=ft.FontWeight.BOLD,
+        ft.DataCell(ft.Text(cellule_texte(c), weight=ft.FontWeight.BOLD,
                             color=ft.Colors.WHITE, size=12))
         for c in colonnes])
     lignes = [tete]
-    for i, l in enumerate(sec.get("lignes", [])):
+    for l in sec.get("lignes", []):
+        # Flet exige autant de DataCells visibles que de DataColumns :
+        # on complète les lignes courtes et on tronque les lignes longues
+        # (les données extraites ou fusionnées peuvent être irrégulières).
+        if not isinstance(l, (list, tuple)):
+            l = [l]
+        cellules = [cellule_texte(c) for c in l[:n]]
+        cellules += [""] * (n - len(cellules))
         lignes.append(ft.DataRow(cells=[
-            ft.DataCell(ft.Text(str(cell), size=12, selectable=True))
-            for cell in l]))
+            ft.DataCell(ft.Text(c, size=12, selectable=True))
+            for c in cellules]))
     t = ft.DataTable(
         columns=[ft.DataColumn(ft.Container()) for _ in colonnes],
         rows=lignes,
