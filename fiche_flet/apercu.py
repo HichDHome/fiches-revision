@@ -351,13 +351,39 @@ def reordonner_sections(data: dict, face: str, ancien, nouveau) -> bool:
         return False
     sections = data.setdefault(face, [])
     if not (0 <= ancien < len(sections)
-            and 0 <= nouveau < len(sections)) or ancien == nouveau:
+            and 0 <= nouveau <= len(sections)) or ancien == nouveau:
         return False
     section_deplacee = sections.pop(ancien)
     sections.insert(nouveau, section_deplacee)
     for i, sec in enumerate(sections, 1):
         sec["numero"] = i
         sec["face"] = face
+    return True
+
+
+def deplacer_section(data: dict, face_source: str, index_source: int,
+                     face_cible: str, index_cible: int) -> bool:
+    """Déplace une section entre les faces ou dans une même face."""
+    if face_source not in ("recto", "verso") \
+            or face_cible not in ("recto", "verso") \
+            or not isinstance(index_source, int) \
+            or not isinstance(index_cible, int):
+        return False
+    if face_source == face_cible:
+        return reordonner_sections(
+            data, face_source, index_source, index_cible)
+    source = data.setdefault(face_source, [])
+    cible = data.setdefault(face_cible, [])
+    if not (0 <= index_source < len(source)
+            and 0 <= index_cible <= len(cible)):
+        return False
+    sec = source.pop(index_source)
+    sec["face"] = face_cible
+    cible.insert(index_cible, sec)
+    for face in ("recto", "verso"):
+        for i, s in enumerate(data.get(face, []), 1):
+            s["numero"] = i
+            s["face"] = face
     return True
 
 
@@ -369,20 +395,44 @@ def apercu_fiche(data: dict, on_edit=None, on_reorder=None) -> ft.Control:
                             weight=ft.FontWeight.BOLD, color=theme.hexc(theme.BLEU)),
             bgcolor="#FFE8ECFD", border_radius=99,
             padding=ft.Padding(10, 3, 10, 3))
-        col = [pastille]
-        if on_reorder:
-            def declencher_reorder(e, cle=cle):
-                if reordonner_sections(data, cle, e.old_index, e.new_index):
-                    on_reorder()
-            col.append(ft.ReorderableListView(
-                controls=[section(s, on_edit) for s in sections],
-                spacing=10, expand=True, scroll=ft.ScrollMode.AUTO,
-                show_default_drag_handles=True,
-                on_reorder=declencher_reorder))
-        else:
-            col += [section(s, on_edit) for s in sections]
-        return ft.Column(col, spacing=10, expand=True,
-                         scroll=ft.ScrollMode.AUTO)
+        if not on_reorder:
+            return ft.Column(
+                [pastille] + [section(s, on_edit) for s in sections],
+                spacing=10, expand=True, scroll=ft.ScrollMode.AUTO)
+
+        def deposer(e, cle_cible, index_cible):
+            source = getattr(e, "src", None)
+            info = getattr(source, "data", None) or {}
+            if deplacer_section(data, info.get("face"), info.get("index"),
+                                cle_cible, index_cible):
+                on_reorder()
+
+        cartes = []
+        for i, s in enumerate(sections):
+            handle = ft.Draggable(
+                content=ft.Icon(ft.Icons.DRAG_HANDLE, size=18,
+                                color=theme.MUTED),
+                group="sections", data={"face": cle, "index": i},
+                tooltip="Glisser pour réorganiser ou changer de face")
+            carte = ft.Column([
+                ft.Row([handle], alignment=ft.MainAxisAlignment.END),
+                section(s, on_edit),
+            ], spacing=0)
+            cartes.append(ft.DragTarget(
+                content=carte, group="sections",
+                data={"face": cle, "index": i},
+                on_accept=lambda e, cle=cle, i=i: deposer(e, cle, i)))
+        zone_fin = ft.DragTarget(
+            content=ft.Container(
+                height=36 if not sections else 12,
+                alignment=ft.Alignment.CENTER,
+                content=(ft.Text("Déposer ici", size=11, color=theme.MUTED)
+                         if not sections else ft.Container())),
+            group="sections", data={"face": cle, "index": len(sections)},
+            tooltip="Déposer pour ajouter à la fin",
+            on_accept=lambda e, cle=cle: deposer(e, cle, len(sections)))
+        return ft.Column([pastille] + cartes + [zone_fin],
+                         spacing=10, expand=True, scroll=ft.ScrollMode.AUTO)
 
     return ft.Column([
         entete_fiche(data, on_edit),

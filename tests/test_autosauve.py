@@ -251,10 +251,13 @@ section_a = next(s for s in structure["recto"] if s["titre"] == "Section A modif
 assert section_a["sous_titre"] == "Nouveau sous-titre"
 print("OK titre et sous-titre de catégorie éditables")
 
-liste = next(c for c in walk_all(page.controls,
-                                lambda c: isinstance(c, ft.ReorderableListView), [])
-             if len(c.controls) == 2)
-handler(liste, "on_reorder")(SimpleNamespace(old_index=0, new_index=1))
+source = next(c for c in walk_all(
+    page.controls, lambda c: isinstance(c, ft.Draggable), [])
+    if c.data == {"face": "recto", "index": 0})
+cible = next(c for c in walk_all(
+    page.controls, lambda c: isinstance(c, ft.DragTarget), [])
+    if c.data == {"face": "recto", "index": 1})
+handler(cible, "on_accept")(SimpleNamespace(src=source))
 with open(JSON_STRUCT, encoding="utf-8") as f:
     structure = json.load(f)
 assert [s["titre"] for s in structure["recto"]] == ["Section B", "Section A modifiée"]
@@ -268,4 +271,36 @@ generate(structure, sortie_word, base_fs=7.5)
 xml = Document(sortie_word).element.body.xml
 assert xml.find("SECTION B") < xml.find("SECTION A"), "ordre Word incorrect"
 print("OK ordre des sections conservé dans le DOCX")
+
+# transférer la première section du recto vers le verso vide
+source = next(c for c in walk_all(
+    page.controls, lambda c: isinstance(c, ft.Draggable), [])
+    if c.data == {"face": "recto", "index": 0})
+cible = next(c for c in walk_all(
+    page.controls, lambda c: isinstance(c, ft.DragTarget), [])
+    if c.data == {"face": "verso", "index": 0})
+handler(cible, "on_accept")(SimpleNamespace(src=source))
+with open(JSON_STRUCT, encoding="utf-8") as f:
+    structure = json.load(f)
+assert [s["titre"] for s in structure["recto"]] == ["Section A modifiée"]
+assert [s["titre"] for s in structure["verso"]] == ["Section B"]
+assert structure["verso"][0]["face"] == "verso"
+assert structure["verso"][0]["numero"] == 1
+print("OK glisser-déposer recto ↔ verso persisté")
+
+# deuxième transfert vers une face déjà remplie, en fin de liste
+source = next(c for c in walk_all(
+    page.controls, lambda c: isinstance(c, ft.Draggable), [])
+    if c.data == {"face": "recto", "index": 0})
+cible = next(c for c in walk_all(
+    page.controls, lambda c: isinstance(c, ft.DragTarget), [])
+    if c.data == {"face": "verso", "index": 1})
+handler(cible, "on_accept")(SimpleNamespace(src=source))
+with open(JSON_STRUCT, encoding="utf-8") as f:
+    structure = json.load(f)
+assert structure["recto"] == []
+assert [s["titre"] for s in structure["verso"]] == [
+    "Section B", "Section A modifiée"]
+assert [s["numero"] for s in structure["verso"]] == [1, 2]
+print("OK dépôt recto ↔ verso dans une face remplie")
 print("TOUS LES TESTS AUTO-SAUVEGARDE SONT PASSÉS")
