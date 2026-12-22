@@ -351,4 +351,17 @@ assert p["icone"] == cles_options[autre_index]
 assert enregistrements and not page3.stack
 print("OK boutons d’option d’icône et enregistrement de la personnalisation")
 
+# ------------------------------------------------- agrégation recherche Wikipédia
+res_fake = {
+    "wikipedia_fr": [{"titre": "A", "texte": "Texte A", "url": "http://a"}],
+    "wikidata": [{"titre": "B", "texte": "Texte B", "url": "http://b"}],
+}
+items = encyclo.agreger_resultats_recherche(res_fake)
+assert len(items) == 2
+assert {i["source"] for i in items} == {"wikipedia_fr", "wikidata"}
+assert items[0]["titre"] == "A"
+assert res_fake["wikipedia_fr"][0].get("source") is None  # original non muté
+assert encyclo.agreger_resultats_recherche({}) == []
+print("OK agrégation des résultats de recherche par source")
+
 print("TOUS LES TESTS ENRICHIR SONT PASSÉS")

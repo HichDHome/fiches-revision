@@ -10,6 +10,21 @@ from . import logos
 from . import theme
 
 
+def agreger_resultats_recherche(res):
+    """Aplati les résultats par source en ajoutant le nom de la source.
+
+    `res` est le dict `{source: [items]}` retourné par `recherche.chercher`.
+    Retourne une liste d’items avec le champ `source` renseigné.
+    """
+    items = []
+    for nom_source, resultats_source in res.items():
+        for it in resultats_source:
+            item = dict(it)
+            item["source"] = nom_source
+            items.append(item)
+    return items
+
+
 def _paragraphes(texte):
     """Découpe un article en paragraphes aérés à afficher."""
     blocs = [b.strip() for b in re.split(r"\n\s*\n", texte) if b.strip()]
@@ -203,12 +218,7 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
         try:
             import recherche
             res = recherche.chercher(q, sources)
-            items = []
-            for nom_source, resultats_source in res.items():
-                for it in resultat_source:
-                    item = dict(it)
-                    item["source"] = nom_source
-                    items.append(item)
+            items = agreger_resultats_recherche(res)
             resultats.controls = cartes_resultats(items) or [ft.Text(
                 "Aucun résultat.", size=12, color=theme.MUTED)]
             lbl_rech.value = (f"{len(items)} résultat(s) pour « {q} » "
