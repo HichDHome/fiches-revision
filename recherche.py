@@ -19,6 +19,7 @@ Usage :
 
 import argparse
 import json
+import os
 import sys
 import urllib.parse
 import urllib.request
@@ -46,6 +47,16 @@ def _get(url, timeout=15):
 # ----------------------------------------------------------------------------
 def src_wikipedia(req, cfg):
     """Recherche + extrait texte de l'intro des articles."""
+    if os.environ.get("FICHES_PORTAIL", "").lower() in {
+            "1", "true", "oui", "yes"}:
+        try:
+            from wikipedia_portail import rechercher_dans_portail
+            items = rechercher_dans_portail(req, limite=cfg.get("limite", 3))
+            if items:
+                return [{"titre": it["titre"], "texte": it["texte"],
+                         "url": it.get("url", "")} for it in items]
+        except Exception:
+            pass       # repli sur la recherche Wikipédia classique ci-dessous
     api = f"https://{cfg.get('lang', 'fr')}.wikipedia.org/w/api.php"
     d = _get(f"{api}?action=query&list=search&srsearch="
              f"{urllib.parse.quote(req)}&format=json&srlimit={cfg.get('limite', 3)}")

@@ -208,6 +208,11 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
         page.pop_dialog()
         if memoire.modifier_entree(cle, terme=f_terme.value,
                                    definition=f_def.value, ue=f_ue.value):
+            try:
+                from apprentissage import enregistrer_correction
+                enregistrer_correction(cle, f_terme.value, ue=f_ue.value)
+            except Exception:
+                pass       # la correction principale reste enregistrée
             notifier("Entrée corrigée.")
             selection.pop(cle, None)
             _apres_modification()
@@ -318,11 +323,25 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
                 if memoire.supprimer_entree(candidat["cle"],
                                             candidat["type"]):
                     etat["supprimes"] += 1
+                    try:
+                        from apprentissage import enregistrer_decision
+                        enregistrer_decision(
+                            candidat["cle"], candidat["type"], "exclure",
+                            ue=candidat["ue"], raison=candidat["raison"])
+                    except Exception:
+                        pass
                 else:
                     notifier("Entrée introuvable ; elle a peut-être déjà été "
                              "supprimée.", erreur=True)
             else:
                 etat["conservees"] += 1
+                try:
+                    from apprentissage import enregistrer_decision
+                    enregistrer_decision(
+                        candidat["cle"], candidat["type"], "conserver",
+                        ue=candidat["ue"])
+                except Exception:
+                    pass
             etat["index"] += 1
             afficher()
             page.update()

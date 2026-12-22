@@ -10,6 +10,7 @@ Module partagé, sans dépendance à une interface graphique.
 """
 import html
 import json
+import os
 import re
 import time
 import unicodedata
@@ -18,6 +19,17 @@ import urllib.parse
 import urllib.request
 
 _UA = {"User-Agent": "Fiches-RevisionPanel/1.0 (glossaire local, usage personnel)"}
+
+
+def _portail_active():
+    """Le portail est activé par le lanceur de l'application.
+
+    Les tests headless et les appels CLI historiques conservent ainsi leur
+    comportement sans réseau supplémentaire, sauf si ``FICHES_PORTAIL=1``.
+    """
+    return os.environ.get("FICHES_PORTAIL", "").lower() in {
+        "1", "true", "oui", "yes"}
+
 
 # Indice de discipline pour éviter d'injecter dans une fiche de psychologie
 # un article Wikipédia totalement étranger au sujet. Les racines couvrent
@@ -74,13 +86,7 @@ def est_erreur_reseau(exc):
     return isinstance(exc, urllib.error.URLError)
 
 
-def resume(titre):
-    """Retourne (titre_canonique, extrait) pour un article de psychologie.
-
-    Lève `ValueError("article hors sujet psychologie")` si le résumé ne
-    présente aucun lien avec la psychologie, afin d'éviter d'injecter une
-    définition étrangère au cours.
-    """
+def _resume_exact(titre):
     slug = urllib.parse.quote(titre.strip().replace(" ", "_"))
     d = _get_json("https://fr.wikipedia.org/api/rest_v1/page/summary/"
                   + slug + "?redirect=true")
@@ -89,6 +95,26 @@ def resume(titre):
     if not est_lien_psychologie(titre_canonique, extrait):
         raise ValueError("article hors sujet psychologie")
     return titre_canonique, extrait
+
+
+def resume(titre):
+    """Retourne un résumé psychologie, avec repli sur le Portail si activé.
+
+    L'article exact reste priorisé. Si lui est introuvable ou hors sujet et
+    que ``FICHES_PORTAIL=1``, le Portail:Psychologie est consulté avant de
+    signaler l'échec. Les tests et appels sans cette variable gardent le
+    comportement historique.
+    """
+    try:
+        return _resume_exact(titre)
+    except Exception:
+        if _portail_active():
+            try:
+                from wikipedia_portail import resume_depuis_portail
+                return resume_depuis_portail(titre)
+            except Exception:
+                pass
+        raise
 
 
 def analyser_biographie(texte):
@@ -161,12 +187,24 @@ def titre_depuis_lien(texte):
     return urllib.parse.unquote(titre).replace("_", " ").strip()
 
 
+def _repli_portail(terme, limite):
+    if not _portail_active():
+        return []
+    try:
+        from wikipedia_portail import rechercher_dans_portail
+        return [(a["titre"], a["texte"])
+                for a in rechercher_dans_portail(terme, limite=limite)
+                if est_lien_psychologie(a["titre"], a["texte"])]
+    except Exception:
+        return []
+
+
 def rechercher_articles(terme, limite=5):
     """Suggestions Wikipédia orientées psychologie pour un terme.
 
-    La requête est enrichie avec « psychologie » et les résultats sont
-    filtrés par ``est_lien_psychologie``. Si aucun article n'est clairement
-    lié, la liste est vide plutôt que de proposer une source hors sujet.
+    La recherche classique est priorisée. Si elle ne donne rien et que le
+    Portail est activé, les articles du ``Portail:Psychologie`` sont utilisés
+    comme seconde source, toujours filtrés par pertinence.
     """
     terme = (terme or "").strip()
     requete = terme
@@ -175,7 +213,12 @@ def rechercher_articles(terme, limite=5):
     q = urllib.parse.urlencode({
         "action": "query", "list": "search", "srsearch": requete,
         "format": "json", "srlimit": max(limite * 3, limite), "utf8": 1})
-    d = _get_json("https://fr.wikipedia.org/w/api.php?" + q)
+    try:
+        d = _get_json("https://fr.wikipedia.org/w/api.php?" + q)
+    except Exception:
+        if _portail_active():
+            return _repli_portail(terme, limite)
+        raise
     suggestions = []
     for it in (d.get("query", {}).get("search") or []):
         titre = (it.get("title") or "").strip()
@@ -186,4 +229,6 @@ def rechercher_articles(terme, limite=5):
         extrait = " ".join(extrait.split())
         if est_lien_psychologie(titre, extrait):
             suggestions.append((titre, extrait))
+    if not suggestions:
+        suggestions = _repli_portail(terme, limite)
     return suggestions[:limite]

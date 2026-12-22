@@ -7,7 +7,12 @@ Usage :
     python fiche_gui.py --vue encyclo   # directement sur l'Encyclo
     python fiche_gui.py --vue ue        # directement sur l'Éditeur UE
 """
+import os
 import sys
+
+# Active le repli sur le Portail:Psychologie dans l'application réelle.
+# Les tests headless n'importent pas ce lanceur et restent hors ligne.
+os.environ.setdefault("FICHES_PORTAIL", "1")
 
 import flet as ft
 

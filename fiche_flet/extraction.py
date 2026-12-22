@@ -301,7 +301,9 @@ def analyser_en_sections(texte: str, nom_fichier: str,
     texte = "\n".join(l for l in texte.splitlines()
                       if not l.strip().startswith("====="))
     auteurs_connus, defaut = _auteurs_et_defaut()
-    res = analyser_cours.analyser(texte, auteurs_connus, defaut)
+    from apprentissage import profil as construire_profil
+    profil = construire_profil()
+    res = analyser_cours.analyser(texte, auteurs_connus, defaut, profil=profil)
     try:
         en_tete = analyser_cours.detecter_en_tete(
             texte, nom_fichier,
@@ -325,6 +327,19 @@ def analyser_en_sections(texte: str, nom_fichier: str,
     else:
         sections = [s for _c, s in _sections_generiques(res, cases)]
 
+    # Les sections issues de la nomenclature passent aussi par les règles de
+    # pertinence ; les paragraphes et blocs d'attention restent intacts.
+    exclusions_sections = []
+    if detectees:
+        import psychologie
+        filtrees = []
+        for sec in sections:
+            sec, exclusions = psychologie.filtrer_section(sec, profil)
+            filtrees.append(sec)
+            exclusions_sections.extend(exclusions)
+        sections = filtrees
+    res["exclusions_section"] = exclusions_sections
+
     # numérotation continue sur recto/verso, puis répartition en deux colonnes
     for i, s in enumerate(sections, 1):
         s.pop("_numero_detecte", None)
@@ -343,6 +358,24 @@ def analyser_en_sections(texte: str, nom_fichier: str,
                + (f" — {len(detectees)} sections numérotées reconnues"
                   if detectees else "")
                + " — éditez puis générez.")
+    exclusions_uniques = []
+    vues = set()
+    for decision in (res.get("exclusions", []) + exclusions_sections):
+        cle = (_sans_accents((decision.get("terme") or "").lower()),
+               decision.get("categorie"))
+        if cle not in vues:
+            vues.add(cle)
+            exclusions_uniques.append(decision)
+    exclusions_total = len(exclusions_uniques)
+    if exclusions_total:
+        noms = list(dict.fromkeys(
+            d.get("terme", "") for d in exclusions_uniques if d.get("terme")))
+        journal += (f" {exclusions_total} entrée(s) écartée(s) comme artefact "
+                    "ou hors psychologie ; les termes ambigus sont conservés.")
+        if noms:
+            journal += " Exclus : " + ", ".join(noms[:5])
+            if len(noms) > 5:
+                journal += "…"
 
     # enrichissement Wikipédia si la fiche est trop courte
     pseudo = {"recto": recto, "verso": verso,
@@ -371,11 +404,16 @@ def analyser_en_sections(texte: str, nom_fichier: str,
                     "environ 4 feuilles — supprime les entrées non "
                     "pertinentes.")
 
+    res["exclusions_uniques"] = exclusions_uniques
     total = sum(len(s.get("lignes", [])) + len(s.get("items", []))
                 + len(s.get("paragraphes", []))
                 for s in recto + verso)
     return {"recto": recto, "verso": verso, "en_tete": en_tete,
-            "journal": journal, "total": total}
+            "journal": journal, "total": total,
+            "decisions": res.get("decisions", []),
+            "exclusions": res.get("exclusions", []),
+            "exclusions_section": exclusions_sections,
+            "exclusions_uniques": exclusions_uniques}
 
 
 def _est_section_automatique(sec):

@@ -167,6 +167,11 @@ def construire(page, get_ue_courante, notifier, sur_changement=None):
         try:
             import memoire
             if memoire.definir_ue(cle, nouvelle_ue, type_r):
+                try:
+                    from apprentissage import enregistrer_ue
+                    enregistrer_ue(cle, nouvelle_ue, type_r)
+                except Exception:
+                    pass
                 notifier(f"« {cle} » reclassé dans « {nouvelle_ue} ».")
                 maj_ues()
                 maj_entrees()

@@ -31,7 +31,8 @@ def definition_encyclo(terme, glossaire=None):
             glossaire = memoire.charger().get("glossaire", {})
         except Exception:
             return None
-    entree = glossaire.get((terme or "").strip().lower())
+    from apprentissage import trouver_entree
+    entree = trouver_entree(glossaire, terme)
     if not entree:
         return None
     d = (entree.get("definition") or "").strip()

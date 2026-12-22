@@ -6,7 +6,7 @@
       "actif": true,
       "lang": "fr",
       "limite": 3,
-      "description": "Encyclopédie libre - définitions et repères (base maison)"
+      "description": "Encyclopédie libre - Portail:Psychologie activable avec FICHES_PORTAIL=1"
     },
     "wikipedia_en": {
       "type": "wikipedia",

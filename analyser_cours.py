@@ -255,9 +255,14 @@ def _dedupe(seq):
     return res
 
 
-def analyser(texte, auteurs_supplementaires=(), auteurs_defaut=None):
+def analyser(texte, auteurs_supplementaires=(), auteurs_defaut=None, profil=None):
     """auteurs_defaut : None = liste psychologie intégrée ; liste vide []
-    = n'utiliser que les auteurs appris (appli générique)."""
+    = n'utiliser que les auteurs appris (appli générique).
+
+    `profil` peut contenir le lexique et l'apprentissage de l'Encyclo. Les
+    termes ambigus sont conservés ; seuls les artefacts et les contenus
+    clairement hors sujet sont écartés.
+    """
     """Retourne {'notions': [...], 'definitions': [(terme, def)],
     'theories': [...], 'auteurs': [...], 'courants': [...]}."""
     texte_n = _sans_accents(texte.lower())
@@ -338,14 +343,59 @@ def analyser(texte, auteurs_supplementaires=(), auteurs_defaut=None):
         if re.search(motif, texte_n):
             courants.append(libelle)
 
-    return {
-        "notions": _dedupe(notions)[:MAX_PAR_CATEGORIE],
-        "definitions": _dedupe(definitions)[:MAX_PAR_CATEGORIE],
-        "termes": _dedupe(termes_seuls)[:MAX_PAR_CATEGORIE],
-        "theories": _dedupe(theories)[:MAX_PAR_CATEGORIE],
-        "auteurs": _dedupe(auteurs)[:MAX_PAR_CATEGORIE],
-        "courants": _dedupe(courants)[:MAX_PAR_CATEGORIE],
+    resultat = {
+        "notions": _dedupe(notions),
+        "definitions": _dedupe(definitions),
+        "termes": _dedupe(termes_seuls),
+        "theories": _dedupe(theories),
+        "auteurs": _dedupe(auteurs),
+        "courants": _dedupe(courants),
     }
+
+    # Couche de connaissances : le profil par défaut contient le lexique ;
+    # l'application passe aussi le profil adaptatif de l'Encyclo.
+    import psychologie
+    profil = profil if profil is not None else psychologie.profil_par_defaut()
+    decisions = []
+    for categorie in ("definitions", "notions", "termes", "theories",
+                      "auteurs", "courants"):
+        conserves = []
+        for item in resultat[categorie]:
+            if isinstance(item, dict):
+                terme = item.get("terme", "")
+                detail = item.get("definition") or item.get("detail") or ""
+            elif isinstance(item, (tuple, list)) and len(item) >= 2:
+                terme, detail = item[0], item[1]
+            else:
+                terme, detail = item, ""
+            decision = psychologie.classer_entree(terme, detail, profil)
+            decisions.append({"source": categorie, "terme": terme, **decision})
+            if decision["categorie"] not in ("hors_sujet", "artifact"):
+                conserves.append(item)
+        resultat[categorie] = conserves
+
+    # Priorise les notions et définitions reconnues, en conservant l'ordre du
+    # document pour les scores égaux. Les autres catégories gardent leur ordre.
+    def priorite(item):
+        if isinstance(item, dict):
+            terme = item.get("terme", "")
+            detail = item.get("definition") or item.get("detail") or ""
+        elif isinstance(item, (tuple, list)) and len(item) >= 2:
+            terme, detail = item[0], item[1]
+        else:
+            terme, detail = item, ""
+        return -psychologie.classer_entree(terme, detail, profil)["score"]
+
+    for categorie in ("definitions", "notions", "termes"):
+        resultat[categorie] = sorted(resultat[categorie], key=priorite)
+    for categorie in resultat:
+        if categorie in ("decisions", "exclusions"):
+            continue
+        resultat[categorie] = resultat[categorie][:MAX_PAR_CATEGORIE]
+    resultat["decisions"] = decisions
+    resultat["exclusions"] = [
+        d for d in decisions if d["categorie"] in ("hors_sujet", "artifact")]
+    return resultat
 
 
 if __name__ == "__main__":

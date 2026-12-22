@@ -18,6 +18,14 @@ vues : **Fiche**, **Encyclo**, **UE**. L’aperçu de la fiche reste un rendu
 - **Scanner avec Wikipédia** : parcourt les définitions et explications
   fournies pour produire de la data dans l’Encyclo (entrées, variantes,
   auteurs, UE).
+- **Extracteur adaptatif** : lexique psychologique documenté, priorisation des
+  notions, exclusion des artefacts et des contenus clairement hors sujet,
+  avec conservation des termes ambigus.
+- **Portail:Psychologie** : repli Wikipédia orienté psychologie, cache local
+  de 24 h et fonctionnement hors ligne avec cache.
+- **Apprentissage local** : les entrées conservées, exclues, renommées ou
+  réattribuées dans l’Encyclo affinent les prochaines extractions, toujours
+  avec confirmation humaine.
 - Alternatives Wikipédia ligne par ligne : suggestions d’articles,
   collage direct d’un lien, années de naissance/mort dans le titre des
   personnalités et dates retirées du texte.
@@ -50,3 +58,5 @@ python tests/run_tests.py
 - modules à la racine : extraction, génération Word, mémoire, Wikipédia,
   scanner, suggestions ;
 - `tests/` : suite de tests headless versionnée.
+- `docs/intelligence_extraction.md` : règles de pertinence, sources du
+  Portail:Psychologie, apprentissage adaptatif et limites.
