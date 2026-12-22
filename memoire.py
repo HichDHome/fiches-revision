@@ -196,14 +196,14 @@ def extraire_connaissances(data):
                     if len(ligne) == 2 and (not cols or
                                             "terme" in cols[0] or
                                             "definition" in cols[1]):
-                        if 0 < len(ligne[0]) <= 60:
+                        if 0 < len(ligne[0]) <= 60 and ligne[1].strip():
                             termes.append((ligne[0], ligne[1]))
                     # tableau type Auteur/Contribution
                     if len(ligne) >= 2 and (not cols or "auteur" in cols[0]):
                         auteurs.append((ligne[0], ligne[1]))
             elif s.get("type") == "liste":
                 for it in s.get("items", []):
-                    if isinstance(it, dict):
+                    if isinstance(it, dict) and it.get("detail", "").strip():
                         termes.append((it["terme"], it["detail"]))
     return termes, auteurs
 

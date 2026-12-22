@@ -141,8 +141,7 @@ def main(page: ft.Page):
                             on_change=rafraichir)
     f_ue = ft.Dropdown(label="UE",
                        options=[ft.dropdown.Option(u) for u in _ues()],
-                       value=("Général" if "Général" in _ues()
-                              else (_ues() or [None])[0]), width=280,
+                       value=("Général" if "Général" in _ues() else ""), width=280,
                        on_select=rafraichir)
 
     # ---------------------------------------------------------- documents
@@ -183,7 +182,11 @@ def main(page: ft.Page):
                 page.update()
             texte = extraction.extraire_texte(docs["chemins"], progression)
             _journal_extraction(f"texte extrait : {len(texte)} caractères")
-            cases = {k: v.value for k, v in cases_extraction.items()}
+            cases = {"notions": cases_extraction["notions"].value,
+                     "definitions": cases_extraction["définitions"].value,
+                     "theories": cases_extraction["théories"].value,
+                     "auteurs": cases_extraction["auteurs"].value,
+                     "courants": cases_extraction["courants"].value}
             premier = os.path.basename(docs["chemins"][0])
             res = extraction.analyser_en_sections(texte, premier, cases)
             champs = {"titre": f_titre.value, "sous_titre": f_sous_titre.value,
