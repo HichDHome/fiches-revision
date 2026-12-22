@@ -130,7 +130,7 @@ def main(page: ft.Page):
         page.update()
 
     def statut(msg: str, erreur: bool = False):
-        page.open(ft.SnackBar(ft.Text(msg),
+        page.show_dialog(ft.SnackBar(ft.Text(msg),
                               bgcolor=ft.Colors.RED_700 if erreur else None))
 
     # ---------------------------------------------------------- formulaire
@@ -141,7 +141,8 @@ def main(page: ft.Page):
                             on_change=rafraichir)
     f_ue = ft.Dropdown(label="UE",
                        options=[ft.dropdown.Option(u) for u in _ues()],
-                       value=(_ues() or [None])[0], width=280,
+                       value=("Général" if "Général" in _ues()
+                              else (_ues() or [None])[0]), width=280,
                        on_select=rafraichir)
 
     # ---------------------------------------------------------- documents
@@ -194,8 +195,10 @@ def main(page: ft.Page):
             if en.get("numero") and not (f_numero.value or "").strip():
                 f_numero.value = f"CM {en['numero']}"
             if en.get("ue") and (f_ue.value or "").strip() in ("", "Général"):
-                if en["ue"] in _ues():
-                    f_ue.value = en["ue"]
+                if en["ue"] not in _ues():
+                    f_ue.options = [ft.dropdown.Option(u) for u in
+                                    _ues() + [en["ue"]]]
+                f_ue.value = en["ue"]
             if en.get("titre") and not (f_titre.value or "").strip():
                 f_titre.value = en["titre"]
             if en.get("sous_titre") and not (f_sous_titre.value or "").strip():
@@ -213,6 +216,7 @@ def main(page: ft.Page):
             lbl_travail.value = journal
             lbl_travail.visible = True
             barre.visible = False
+            ed.rebuild()
             rafraichir()
         except Exception as ex:
             _journal_extraction(f"ERREUR extraction : {ex}")
@@ -226,7 +230,7 @@ def main(page: ft.Page):
 
     def extraire(_=None):
         if not docs["chemins"]:
-            page.open(ft.SnackBar(ft.Text(
+            page.show_dialog(ft.SnackBar(ft.Text(
                 "Choisissez d'abord un ou plusieurs documents de cours "
                 "(PDF, Word, OneNote, texte).")))
             return
@@ -292,6 +296,7 @@ def main(page: ft.Page):
         f_numero.value = (d.get("meta") or {}).get("N° CM / Séance", "")
         if d.get("ue"):
             f_ue.value = d["ue"]
+        ed.rebuild()
         rafraichir()
         statut(f"Fiche chargée : {os.path.basename(chemin)}")
 
@@ -322,8 +327,7 @@ def main(page: ft.Page):
 
         def fabrique_clic(js):
             def clic(e):
-                dlg.open = False
-                page.update()
+                page.pop_dialog()
                 if js:
                     charger_chemin(js)
                 else:
@@ -346,11 +350,10 @@ def main(page: ft.Page):
                 "cours puis génère ta première fiche.",
                 size=12, color=theme.GRIS_TEXTE)],
             scroll=ft.ScrollMode.AUTO, width=520, height=360, spacing=2)
-        page.open(dlg)
+        page.show_dialog(dlg)
 
     def fermer_dialogue(dlg):
-        dlg.open = False
-        page.update()
+        page.pop_dialog()
 
     def enregistrer(discret=False, _=None):
         """Écrit la fiche dans le dossier des fiches, sans rien demander.
@@ -372,12 +375,12 @@ def main(page: ft.Page):
     def generer_travail(sortie):
         try:
             essai, messages = generer_docx(etat["data"], sortie)
-            page.open(ft.SnackBar(ft.Text(
+            page.show_dialog(ft.SnackBar(ft.Text(
                 f"Fiche générée : {os.path.basename(essai)}"
                 + (f" — {messages}" if messages else ""))))
             notifier_changement()   # la mémoire a été enrichie
         except Exception as ex:
-            page.open(ft.SnackBar(ft.Text(f"Erreur de génération : {ex}"),
+            page.show_dialog(ft.SnackBar(ft.Text(f"Erreur de génération : {ex}"),
                                   bgcolor=ft.Colors.RED_700))
         page.update()
 
@@ -447,7 +450,7 @@ def main(page: ft.Page):
 
     def completer_wiki(_=None):
         if not (etat["data"].get("recto") or etat["data"].get("verso")):
-            page.open(ft.SnackBar(ft.Text(
+            page.show_dialog(ft.SnackBar(ft.Text(
                 "Rien à compléter : la fiche est vide.")))
             return
         threading.Thread(target=completer_wiki_travail, daemon=True).start()

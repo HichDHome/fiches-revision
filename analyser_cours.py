@@ -90,7 +90,9 @@ def detecter_en_tete(texte, nom_fichier="", ues=()):
     Retourne un dict ; chaque clé peut être absente ou None si rien
     n'a été reconnu — l'interface ne remplit que les champs vides.
     """
-    lignes = [l.strip() for l in texte.splitlines() if l.strip()][:40]
+    # ignore les bandeaux « ===== fichier ===== » des documents regroupés
+    lignes = [l.strip() for l in texte.splitlines()
+              if l.strip() and not l.strip().startswith("=====")][:40]
     texte_n = _sans_accents(texte.lower())
 
     en_tete = {}

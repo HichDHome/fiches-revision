@@ -51,6 +51,11 @@ def analyser_en_sections(texte: str, nom_fichier: str,
     Retourne {recto, verso, en_tete, journal}.
     """
     import analyser_cours
+    # les séparateurs « ===== fichier ===== » ajoutés par le regroupement
+    # de plusieurs documents ne font pas partie du cours : on les retire
+    # pour l'analyse et la détection de l'en-tête
+    texte = "\n".join(l for l in texte.splitlines()
+                      if not l.strip().startswith("====="))
     auteurs_connus, defaut = _auteurs_et_defaut()
     res = analyser_cours.analyser(texte, auteurs_connus, defaut)
 
