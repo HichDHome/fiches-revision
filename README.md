@@ -26,6 +26,11 @@ vues : **Fiche**, **Encyclo**, **UE**. L’aperçu de la fiche reste un rendu
 - **Apprentissage local** : les entrées conservées, exclues, renommées ou
   réattribuées dans l’Encyclo affinent les prochaines extractions, toujours
   avec confirmation humaine.
+- **Base psychologie injectable** : le bouton « Base psychologie » de
+  l’Encyclo ajoute les notions de départ sans doublon ni écrasement ; le
+  même lexique alimente le modèle d’extraction des fiches.
+- **Progression de révision** : les QCM priorisent les notions à revoir, puis
+  les non vus ; deux réussites consécutives marquent une notion acquise.
 - Alternatives Wikipédia ligne par ligne : suggestions d’articles,
   collage direct d’un lien, années de naissance/mort dans le titre des
   personnalités et dates retirées du texte.
@@ -56,7 +61,7 @@ python tests/run_tests.py
 - `fiche_flet/` : interface Flet (application, éditeur, aperçu, Encyclo, UE,
   miniatures, validation JSON, thème) ;
 - modules à la racine : extraction, génération Word, mémoire, Wikipédia,
-  scanner, suggestions ;
+  scanner, suggestions, base psychologique et progression de révision ;
 - `tests/` : suite de tests headless versionnée.
 - `docs/intelligence_extraction.md` : règles de pertinence, sources du
   Portail:Psychologie, apprentissage adaptatif et limites.

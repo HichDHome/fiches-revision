@@ -29,6 +29,19 @@ du cours. Une définition exacte du lexique peut être consultée avec
 `definition_connue`, mais l'enrichissement des fiches reste passé par
 l'Encyclo puis Wikipédia.
 
+### Injection dans l'Encyclo
+
+`base_psychologie.py` réutilise directement `LEXIQUE_TERMS`, sans dupliquer
+les définitions. Le bouton **Base psychologie** de l'Encyclo appelle
+`injecter_dans_memoire()` : seules les notions absentes sont ajoutées au
+glossaire, avec leur UE et leur source. Une entrée existante, notamment une
+correction humaine, n'est jamais remplacée. L'injection est volontaire et ne
+se fait pas automatiquement au démarrage.
+
+Le profil adaptatif de `apprentissage.py` lit à la fois ce lexique et le
+glossaire injecté. L'extracteur des fiches utilise donc la même base que
+l'Encyclo, tout en continuant à privilégier les validations humaines.
+
 ## 2. Catégories de décision
 
 `psychologie.classer_entree` retourne une décision et sa raison :
@@ -111,7 +124,21 @@ Document → extraction du texte → analyser_cours
   normalisation des accents et des renommages.
 - `wikipedia_suggestions.py` et `recherche.py` gèrent le repli du portail.
 
-## 6. Vérification et limites
+## 6. Progression des QCM
+
+`progression.py` conserve séparément le suivi dans
+`%LOCALAPPDATA%\Fiches-Revision\progression.json`, avec une écriture atomique.
+Deux bonnes réponses consécutives marquent une notion `acquis` ; une erreur la
+replace `a_revoir` jusqu'à sa réacquisition. Les autres états sont `en_cours`
+et `non_vu`.
+
+Le QCM utilise `ordre_priorite()` pour présenter d'abord les termes à revoir,
+puis les non vus, les termes en cours et enfin les acquis. Les réponses d'une
+session sont enregistrées en une seule écriture, à la fin du bilan ou à la
+fermeture si des réponses ont déjà été données. Les résumés par UE alimentent
+le tableau **Notions acquises** de l'Encyclo.
+
+## 7. Vérification et limites
 
 Les tests headless sont isolés dans `LOCALAPPDATA` et ne dépendent pas du
 réseau :

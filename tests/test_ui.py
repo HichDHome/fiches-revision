@@ -3,6 +3,7 @@
 import os
 import sys
 import tempfile
+from types import SimpleNamespace
 
 sys.stdout.reconfigure(errors="replace")
 os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="fiches-ui-")
@@ -46,7 +47,8 @@ def parcourt(c, trouve):
             txt = content
         if txt and any(k in str(txt) for k in
                        ("Scanner", "Enregistrer", "Mettre en page", "QCM",
-                        "Nettoyer les entrées indésirables", "Aperçu")):
+                        "Nettoyer les entrées indésirables", "Base psychologie",
+                        "Notions acquises", "Aperçu")):
             trouve.append(str(txt))
         parcourt(content, trouve)
         for sub in getattr(c, "controls", None) or []:
@@ -67,6 +69,10 @@ assert sum("Enregistrer" in t for t in trouve) >= 2, \
 assert any("QCM" in t for t in trouve), "bouton Réviser (QCM) absent"
 assert any("Nettoyer les entrées indésirables" in t for t in trouve), \
     "bouton de nettoyage guidé absent"
+assert any("Base psychologie" in t for t in trouve), \
+    "bouton d’injection de la base psychologie absent"
+assert any("Notions acquises" in t for t in trouve), \
+    "tableau des notions acquises absent"
 
 
 def texte_controle(c):
@@ -112,3 +118,21 @@ assert len(lignes_apercu) == 1, len(lignes_apercu)
 assert lignes_apercu[0].wrap is False, \
     "le wrap de la barre d’aperçu doit rester désactivé (régression blanc)"
 print("UI OK, barre d’aperçu sans wrap")
+
+# Ouvre réellement le tableau avec une base injectée dans les données temporaires.
+import base_psychologie
+base_psychologie.injecter_dans_memoire(quand="2026-01-01")
+bouton_progression = next(
+    c for c in tous_controles
+    if isinstance(c, ft.TextButton) and texte_controle(c) == "Notions acquises")
+callback = (getattr(bouton_progression, "on_click", None)
+            or bouton_progression._values.get("on_click"))
+callback(SimpleNamespace())
+assert page.dialog is not None
+controles_dialogue = []
+walk_controles(page.dialog, controles_dialogue)
+tables = [c for c in controles_dialogue if isinstance(c, ft.DataTable)]
+assert tables and len(tables[0].rows) > 1
+assert any("Notions acquises par UE" in texte_controle(c)
+           for c in controles_dialogue)
+print("UI OK, tableau des notions acquises par UE ouvert")

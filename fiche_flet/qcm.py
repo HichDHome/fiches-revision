@@ -59,13 +59,17 @@ def _cartes_analyse(analyse):
 def ouvrir_qcm(page, glossaire, notifier, ue=None):
     """Ouvre un QCM de 10 questions maximum, éventuellement limité à une UE.
 
-    Les réponses sont conservées dans ``QcmSession`` et le bilan final indique
-    le score, les erreurs et la répartition par UE.
+    Les termes sont priorisés selon leur progression. Les réponses sont
+    enregistrées une seule fois, à la fin de la session ou à la fermeture ;
+    le bilan final indique le score, les erreurs et la répartition par UE.
     """
+    from progression import enregistrer_session, ordre_priorite
     from revision import QcmSession, generer_questions
 
     ue_selection = (ue or "Toutes les UE").strip() or "Toutes les UE"
-    questions = generer_questions(glossaire, nombre=10, ue=ue_selection)
+    questions = generer_questions(
+        glossaire, nombre=10, ue=ue_selection,
+        priorite=ordre_priorite(glossaire))
     if not questions:
         if ue_selection != "Toutes les UE":
             notifier(
@@ -77,6 +81,23 @@ def ouvrir_qcm(page, glossaire, notifier, ue=None):
                      "un QCM.", erreur=True)
         return None
     session = QcmSession(questions)
+    progression_traitee = False
+
+    def sauvegarder_progression():
+        """Persiste les réponses une fois, même si on ferme tôt."""
+        nonlocal progression_traitee
+        if progression_traitee:
+            return False
+        progression_traitee = True
+        if not session.reponses:
+            return False
+        try:
+            enregistrer_session(session.reponses)
+        except Exception as ex:
+            notifier(f"Progression non enregistrée : {ex}", erreur=True)
+            return False
+        notifier("Progression du QCM enregistrée.")
+        return True
 
     lbl_progression = ft.Text(size=12, color=theme.MUTED)
     lbl_question = ft.Text(size=17, weight=ft.FontWeight.BOLD,
@@ -109,7 +130,10 @@ def ouvrir_qcm(page, glossaire, notifier, ue=None):
     def afficher():
         if session.termine:
             analyse = session.analyse()
-            lbl_progression.value = "Analyse du QCM"
+            progression_ok = sauvegarder_progression()
+            lbl_progression.value = (
+                "Analyse du QCM"
+                + (" · progression enregistrée" if progression_ok else ""))
             lbl_question.value = (
                 f"Score final : {session.score}/{len(session.questions)} "
                 f"({analyse['pourcentage']} %)")
@@ -142,6 +166,10 @@ def ouvrir_qcm(page, glossaire, notifier, ue=None):
             for choix in question["choix"]]
         btn_suivant.disabled = True
 
+    def fermer(_=None):
+        sauvegarder_progression()
+        page.pop_dialog()
+
     titre_ue = "" if ue_selection == "Toutes les UE" else f" — {ue_selection}"
     dlg = ft.AlertDialog(
         modal=True,
@@ -154,7 +182,7 @@ def ouvrir_qcm(page, glossaire, notifier, ue=None):
             lbl_feedback,
         ], spacing=10, scroll=ft.ScrollMode.AUTO, width=680, height=500),
         actions=[
-            ft.TextButton("Fermer", on_click=lambda e: page.pop_dialog()),
+            ft.TextButton("Fermer", on_click=fermer),
             btn_suivant,
         ])
     page.show_dialog(dlg)

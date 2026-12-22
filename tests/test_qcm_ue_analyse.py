@@ -10,6 +10,7 @@ os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="fiches-qcm-ue-")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import flet as ft
+import progression
 from revision import QcmSession, generer_questions, ues_glossaire
 from fiche_flet import qcm
 
@@ -121,5 +122,8 @@ contenu = " ".join(texte_de(t) for t in textes)
 assert "Analyse du QCM" in contenu
 assert "Score final" in contenu
 assert "Cognition" in contenu
-print("OK dialogue QCM : bilan final affiché")
+suivi = progression.charger()
+assert len(suivi["termes"]) == 4
+assert sum(e["vues"] for e in suivi["termes"].values()) == 4
+print("OK dialogue QCM : bilan final affiché et progression persistée")
 print("TOUS LES TESTS QCM UE/ANALYSE SONT PASSÉS")

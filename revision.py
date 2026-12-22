@@ -3,6 +3,8 @@
 import random
 import unicodedata
 
+import psychologie
+
 
 def _normaliser(texte):
     return " ".join((texte or "").strip().lower().split())
@@ -22,13 +24,14 @@ def ues_glossaire(glossaire):
     return sorted(ues, key=lambda u: _cle_ue(u))
 
 
-def generer_questions(glossaire, nombre=10, seed=None, ue=None):
+def generer_questions(glossaire, nombre=10, seed=None, ue=None, priorite=None):
     """Retourne jusqu'à `nombre` questions à choix multiples.
 
     Chaque question contient le terme, la bonne définition, son UE et quatre
     choix uniques. Au moins quatre définitions distinctes sont nécessaires.
     Si `ue` est fourni, seules les entrées de cette UE sont utilisées.
-    `seed` permet de reproduire une série dans les tests.
+    `priorite` associe une clé normalisée à un rang (0 = prioritaire) ; les
+    termes absents sont traités comme non vus. `seed` reproduit les tirages.
     """
     ue_cible = (_cle_ue(ue)
                 if ue and _cle_ue(ue) != "toutes les ue" else None)
@@ -54,7 +57,18 @@ def generer_questions(glossaire, nombre=10, seed=None, ue=None):
     if len(entrees) < 4:
         return []
     rng = random.Random(seed)
-    selection = rng.sample(entrees, min(nombre, len(entrees)))
+    if priorite:
+        # Le rang prime ; le hasard ne sert qu'à varier les termes de même
+        # priorité et conserve des sessions différentes d'une révision à l'autre.
+        selection = sorted(
+            entrees,
+            key=lambda e: (
+                priorite.get(psychologie.normaliser(e["terme"]), 1),
+                rng.random(),
+            ),
+        )[:min(nombre, len(entrees))]
+    else:
+        selection = rng.sample(entrees, min(nombre, len(entrees)))
     questions = []
     for entree in selection:
         autres = [e["definition"] for e in entrees

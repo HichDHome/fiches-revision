@@ -10,6 +10,7 @@ os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="fiches-qcm-")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import flet as ft
+import progression
 from revision import QcmSession, generer_questions
 from fiche_flet import qcm
 
@@ -112,5 +113,11 @@ btn_suivant = walk_all(
 assert handler(btn_suivant, "disabled") is not True
 handler(btn_suivant, "on_click")(SimpleNamespace())
 assert not messages, messages
-print("OK dialogue QCM : réponse, feedback et passage à la question suivante")
+fermer = walk_all(
+    dlg.actions,
+    lambda c: isinstance(c, ft.TextButton) and texte_de(c) == "Fermer", [])[0]
+handler(fermer, "on_click")(SimpleNamespace())
+suivi = progression.charger()
+assert sum(e["vues"] for e in suivi["termes"].values()) == 1
+print("OK dialogue QCM : réponse, feedback, passage et sauvegarde à la fermeture")
 print("TOUS LES TESTS QCM SONT PASSÉS")

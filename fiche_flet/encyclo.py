@@ -506,12 +506,81 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None):
         qcm.ouvrir_qcm(page, memoire.charger().get("glossaire", {}), notifier,
                        ue=f_ue_qcm.value)
 
+    def injecter_base_psychologie(_=None):
+        from base_psychologie import injecter_dans_memoire
+        try:
+            resultat = injecter_dans_memoire()
+            notifier(
+                f"Base psychologie : {len(resultat['ajoutees'])} notion(s) "
+                f"ajoutée(s), {len(resultat['ignorees'])} déjà présente(s).")
+            rafraichir_glossaire()
+            if sur_changement:
+                sur_changement()
+        except Exception as ex:
+            notifier(f"Injection de la base impossible : {ex}", erreur=True)
+
+    def montrer_progression(_=None):
+        import memoire
+        import progression
+
+        glossaire = memoire.charger().get("glossaire", {})
+        resumes = progression.resumes_ues(glossaire)
+        if not resumes:
+            notifier("Le glossaire est vide : injecte la base psychologie "
+                     "ou complète-le avant de consulter la progression.")
+            return None
+        resumes_global = progression.resume_par_ue(glossaire)
+        colonnes = [
+            ft.DataColumn(ft.Text(titre, size=11, weight=ft.FontWeight.BOLD))
+            for titre in ("UE", "Acquis", "À revoir", "En cours",
+                          "Non vus", "Total", "Réussite")
+        ]
+        lignes = []
+        for nom_ue, resume in [("Toutes les UE", resumes_global),
+                               *resumes.items()]:
+            lignes.append(ft.DataRow(cells=[
+                ft.DataCell(ft.Text(nom_ue, size=11)),
+                ft.DataCell(ft.Text(str(resume["acquis"]), size=11,
+                                    color=theme.VERT)),
+                ft.DataCell(ft.Text(str(resume["a_revoir"]), size=11,
+                                    color=theme.DANGER)),
+                ft.DataCell(ft.Text(str(resume["en_cours"]), size=11)),
+                ft.DataCell(ft.Text(str(resume["non_vus"]), size=11,
+                                    color=theme.MUTED)),
+                ft.DataCell(ft.Text(str(resume["total"]), size=11)),
+                ft.DataCell(ft.Text(f"{resume['pourcentage']} %", size=11,
+                                    color=theme.ACCENT)),
+            ]))
+        tableau = ft.DataTable(columns=colonnes, rows=lignes)
+        dlg = ft.AlertDialog(
+            modal=True,
+            title=ft.Text("Notions acquises par UE"),
+            content=ft.Column([
+                ft.Text(
+                    "Deux bonnes réponses consécutives marquent une notion "
+                    "acquise. Les QCM priorisent les notions à revoir.",
+                    size=11, color=theme.MUTED),
+                tableau,
+            ], spacing=12, width=720, height=360,
+                scroll=ft.ScrollMode.AUTO),
+            actions=[ft.TextButton("Fermer", on_click=lambda e: page.pop_dialog())],
+        )
+        page.show_dialog(dlg)
+        page.update()
+        return dlg
+
     carte_glossaire = ft.Container(
         content=ft.Column([
             ft.Row([
                 ft.Text("Glossaire appris (Encyclo)", size=15,
                         weight=ft.FontWeight.BOLD, expand=True),
                 f_ue_qcm,
+                ft.TextButton(
+                    "Base psychologie", icon=ft.Icons.MENU_BOOK_OUTLINED,
+                    tooltip="Ajoute les notions de départ sans remplacer "
+                            "tes entrées existantes",
+                    on_click=injecter_base_psychologie),
+                ft.TextButton("Notions acquises", on_click=montrer_progression),
                 ft.FilledTonalButton("Réviser (QCM)", on_click=lancer_qcm),
                 ft.IconButton(icon=ft.Icons.REFRESH,
                               tooltip="Actualiser",
