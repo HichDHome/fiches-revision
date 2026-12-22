@@ -94,6 +94,8 @@ class EditeurSections:
         self.page = page                  # pour les dialogues Wikipédia
         self.notifier = notifier          # messages discret (statut)
         self.liste = ft.Column(spacing=8)
+        self.ouverts = set()              # id() des sections dépliées
+        self._data_id = None              # fiche courante (réinitialise)
 
     # ------------------------------------------------------- construction
     def construire(self) -> ft.Control:
@@ -102,6 +104,10 @@ class EditeurSections:
 
     def rebuild(self):
         d = self.get_data()
+        if id(d) != self._data_id:
+            # nouvelle fiche chargée : plus rien n'est déplié
+            self._data_id = id(d)
+            self.ouverts.clear()
         self.liste.controls = []
         for face in ("recto", "verso"):
             secs = d.get(face, [])
@@ -249,6 +255,8 @@ class EditeurSections:
                 subtitle=ft.Text(f"{sec.get('type', 'texte')} · "
                                  f"{sec.get('face', 'recto')}", size=11,
                                  color=theme.GRIS_TEXTE),
+                expanded=id(sec) in self.ouverts,
+                on_change=lambda e, sec=sec: self._sur_expansion(sec, e),
                 controls=[contenu],
             ),
             bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH, border_radius=8,
@@ -303,6 +311,12 @@ class EditeurSections:
                                 on_click=lambda e, i=i:
                                 self._wiki_ligne(sec, i)),
                             ft.IconButton(
+                                icon=ft.Icons.DRIVE_FILE_MOVE_OUTLINED,
+                                icon_size=18,
+                                tooltip="Déplacer vers une autre catégorie",
+                                on_click=lambda e, i=i:
+                                self._deplacer_ligne_vers(sec, i)),
+                            ft.IconButton(
                                 icon=ft.Icons.DELETE_OUTLINED, icon_size=18,
                                 tooltip="Supprimer la ligne",
                                 on_click=lambda e, i=i:
@@ -331,6 +345,72 @@ class EditeurSections:
             del sec["lignes"][i]
         self.on_structure()
         self.rebuild()
+
+    def _deplacer_ligne_vers(self, sec, i):
+        """Déplace une ligne de tableau vers une autre catégorie.
+
+        Ouvre une liste des autres sections de type tableau (recto et
+        verso) ; la ligne est ajoutée au bas de la catégorie choisie.
+        """
+        lignes = sec.get("lignes", [])
+        if not (0 <= i < len(lignes)):
+            return
+        d = self.get_data()
+        cibles = [(face, s) for face in ("recto", "verso")
+                  for s in d.get(face, [])
+                  if s is not sec and s.get("type") == "table"]
+        if not cibles:
+            if self.notifier:
+                self.notifier("Aucune autre catégorie de tableau pour "
+                              "recevoir cette ligne.", erreur=True)
+            return
+        if self.page is None:
+            return
+        ligne = lignes[i]
+        terme = ligne[0] if isinstance(ligne, list) and ligne else ""
+
+        def fabrique(cible):
+            def choix(e):
+                self.page.pop_dialog()
+                self._deplacer_ligne(sec, i, cible)
+            return choix
+
+        tuiles = [
+            ft.ListTile(
+                leading=ft.Icon(ft.Icons.TABLE_CHART_OUTLINED),
+                title=ft.Text(s.get("titre") or "(sans titre)", size=13),
+                subtitle=ft.Text(
+                    f"{face} · {len(s.get('lignes', []))} ligne(s)",
+                    size=11, color=theme.GRIS_TEXTE),
+                on_click=fabrique(s))
+            for face, s in cibles]
+        dlg = ft.AlertDialog(
+            modal=True,
+            title=ft.Text(f"Déplacer « {terme or 'cette ligne'} » vers…"),
+            content=ft.Column(tuiles, spacing=2, scroll=ft.ScrollMode.AUTO,
+                              width=480, height=320),
+            actions=[ft.TextButton(
+                "Annuler", on_click=lambda e: self.page.pop_dialog())])
+        self.page.show_dialog(dlg)
+
+    def _deplacer_ligne(self, sec, i, cible):
+        """Effectue le déplacement (ligne complète, complétée si le
+        tableau de destination a plus de colonnes)."""
+        lignes = sec.get("lignes", [])
+        if not (0 <= i < len(lignes)):
+            return
+        ligne = list(lignes[i]) if isinstance(lignes[i], list) \
+            else [lignes[i]]
+        nb = len(cible.get("colonnes") or [])
+        while nb and len(ligne) < nb:
+            ligne.append("")
+        cible.setdefault("lignes", []).append(ligne)
+        del lignes[i]
+        self.on_structure()
+        self.rebuild()
+        if self.notifier:
+            self.notifier(
+                f"Ligne déplacée vers « {cible.get('titre') or '(sans titre)'} ».")
 
     def _encyclo_ligne(self, sec, i):
         """Remplit la définition depuis l'Encyclo si le terme y est connu."""
@@ -409,6 +489,19 @@ class EditeurSections:
                 ft.FilledButton("Remplacer la définition",
                                 on_click=remplacer)])
         self.page.show_dialog(dlg)
+
+    def _sur_expansion(self, sec, e):
+        """Mémorise l'état déplié/plié d'une catégorie pour que les
+        reconstructions (ajout/suppression/déplacement de ligne, couleur…)
+        ne referment pas la catégorie en cours d'édition."""
+        try:
+            ouvert = bool(e.control.expanded)
+        except Exception:
+            ouvert = id(sec) not in self.ouverts
+        if ouvert:
+            self.ouverts.add(id(sec))
+        else:
+            self.ouverts.discard(id(sec))
 
     def _champ(self, sec, cle, callback):
         def handler(e):
