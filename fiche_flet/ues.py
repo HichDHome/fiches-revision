@@ -113,6 +113,45 @@ def construire(page, get_ue_courante, notifier, sur_changement=None):
         except Exception as ex:
             notifier(str(ex), erreur=True)
 
+    liste_progressions = ft.Column(spacing=6)
+
+    def maj_progressions():
+        """Panneau « Mes progressions » : acquises vs à parfaire par UE."""
+        try:
+            import memoire
+            import progression
+            glossaire = memoire.charger().get("glossaire", {})
+            resumes = progression.resumes_ues(glossaire)
+        except Exception:
+            resumes = {}
+        cartes = []
+        for nom_ue, res in sorted(resumes.items(),
+                                  key=lambda kv: kv[0].casefold()):
+            cartes.append(ft.Container(
+                content=ft.Column([
+                    ft.Row([
+                        ft.Text(nom_ue, size=12, weight=ft.FontWeight.BOLD,
+                                expand=True),
+                        ft.Text(f"{res['pourcentage']} %", size=11,
+                                color=theme.ACCENT),
+                    ], spacing=4),
+                    ft.ProgressBar(
+                        value=(res["pourcentage"] / 100) if res["total"] else 0,
+                        height=6),
+                    ft.Text(
+                        f"{res['acquis']} acquise(s) · {res['a_revoir']} à parfaire"
+                        + (f" · {res['en_cours']} en cours"
+                           if res["en_cours"] else "")
+                        + f" · {res['total']} au total",
+                        size=10, color=theme.MUTED),
+                ], spacing=3),
+                bgcolor=theme.PANEL_HAUT, border_radius=10,
+                padding=ft.Padding(8, 6, 8, 6)))
+        liste_progressions.controls = cartes or [ft.Text(
+            "Aucune progression pour l’instant : lance un QCM pour suivre "
+            "tes notions (acquises vs à parfaire).",
+            size=11, color=theme.MUTED)]
+
     carte_ues = ft.Container(
         content=ft.Column([
             ft.Text("Unités d'enseignement", size=15,
@@ -123,6 +162,9 @@ def construire(page, get_ue_courante, notifier, sur_changement=None):
                                     on_click=ajouter_ue)]),
             ft.Container(height=1, bgcolor=theme.hexc(theme.LIGNE)),
             liste_ues,
+            ft.Container(height=1, bgcolor=theme.hexc(theme.LIGNE)),
+            ft.Text("Mes progressions", size=13, weight=ft.FontWeight.BOLD),
+            liste_progressions,
         ], spacing=10, expand=True),
         bgcolor=theme.PANEL, border_radius=theme.RAYON_CARTE,
         border=theme.bordure(1, theme.LIGNE),
@@ -308,6 +350,7 @@ def construire(page, get_ue_courante, notifier, sur_changement=None):
     def rafraichir():
         maj_ues()
         maj_entrees()
+        maj_progressions()
         page.update()
 
     rafraichir()
