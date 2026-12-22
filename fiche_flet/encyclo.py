@@ -183,12 +183,23 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
         for it in items:
             url = it.get("url") or ""
             texte = (it.get("texte") or "").strip()
+            branche = it.get("branche") or ""
+            est_psy = bool(it.get("psychologie"))
             cartes.append(ft.Container(
                 content=ft.Column([
                     ft.Text(it.get("titre", ""), size=13,
                             weight=ft.FontWeight.BOLD),
                     ft.Text(it.get("source", ""), size=10, color=theme.MUTED,
                             visible=bool(it.get("source"))),
+                    # Étiquette de prédiction disciplinaire (arborescence
+                    # du Portail:Psychologie) : branche psy ou hors domaine.
+                    ft.Container(
+                        content=ft.Text(branche, size=10,
+                                        color=theme.ACCENT if est_psy
+                                        else theme.MUTED),
+                        bgcolor=theme.PANEL,
+                        border_radius=8, visible=bool(branche),
+                        padding=ft.Padding(8, 2, 8, 2)),
                     ft.Text(texte[:240] + ("…" if len(texte) > 240 else ""),
                             size=12, color=theme.MUTED),
                     ft.Row([

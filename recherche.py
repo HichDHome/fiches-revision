@@ -74,6 +74,15 @@ def src_wikipedia(req, cfg):
                         "texte": extrait[:800],
                         "url": f"https://{cfg.get('lang', 'fr')}.wikipedia.org/wiki/"
                                f"{urllib.parse.quote(p.get('title', '').replace(' ', '_'))}"})
+    # Prédiction disciplinaire strictement psychologie (Wikipedia FR) :
+    # chaque résultat est étiqueté avec sa branche issue de l'arborescence
+    # du Portail:Psychologie, puis trié psychologie d'abord.
+    if cfg.get("lang", "fr") == "fr" and out:
+        try:
+            import psychologie_arborescence as pa
+            out = pa.predire(out)
+        except Exception:
+            pass       # la prédiction est un appoint, jamais un bloqueur
     return out
 
 
