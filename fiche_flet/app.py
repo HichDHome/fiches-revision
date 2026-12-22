@@ -202,6 +202,8 @@ def main(page: ft.Page):
     # ---------------------------------------------------------- documents
     docs = {"chemins": []}
     lbl_docs = ft.Text("Aucun document", size=12, color=theme.MUTED)
+    galerie = ft.Row(spacing=10, scroll=ft.ScrollMode.AUTO, height=215,
+                     visible=False)
     cases_extraction = {c: ft.Checkbox(label=c, value=True)
                         for c in ("notions", "définitions", "théories",
                                   "auteurs", "courants")}
@@ -223,9 +225,62 @@ def main(page: ft.Page):
                                           for f in e.files[:3])
                               + ("…" if n > 3 else ""))
             rafraichir()
+            lancer_vignettes()
 
     picker_docs.on_result = docs_resultat
     page.services.append(picker_docs)
+
+    def ouvrir_document(chemin):
+        """Ouvre le document avec l'application par défaut (consultation)."""
+        def travail():
+            try:
+                os.startfile(chemin)
+            except Exception as ex:
+                statut(f"Ouverture impossible : {ex}", erreur=True)
+        threading.Thread(target=travail, daemon=True).start()
+
+    def carte_vignette(chemin, png):
+        """Miniature nommée d'un document ; double-clic pour l'ouvrir."""
+        nom = os.path.basename(chemin)
+        if png:
+            image = ft.Image(src=png, width=120, height=150,
+                             fit=ft.BoxFit.CONTAIN, border_radius=8)
+        else:
+            image = ft.Container(
+                content=ft.Icon(ft.Icons.DESCRIPTION_OUTLINED, size=48,
+                                color=theme.MUTED),
+                width=120, height=150, alignment=ft.Alignment.CENTER,
+                bgcolor=theme.PANEL, border_radius=8)
+        return ft.GestureDetector(
+            content=ft.Container(
+                content=ft.Column([
+                    image,
+                    ft.Text(nom, size=11, text_align=ft.TextAlign.CENTER,
+                            max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
+                ], spacing=4,
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                width=140, padding=6, bgcolor=theme.PANEL_HAUT,
+                border_radius=12, border=theme.bordure(1, theme.LIGNE)),
+            tooltip="Double-clic pour ouvrir et consulter",
+            on_double_tap=lambda e, p=chemin: ouvrir_document(p))
+
+    def lancer_vignettes():
+        galerie.controls = []
+        galerie.visible = bool(docs["chemins"])
+        page.update()
+        if docs["chemins"]:
+            threading.Thread(target=vignettes_travail, daemon=True).start()
+
+    def vignettes_travail():
+        from . import vignettes as module_vignettes
+        for chemin in docs["chemins"]:
+            try:
+                png = module_vignettes.png_apercu(chemin)
+            except Exception:
+                png = None
+            galerie.controls.append(carte_vignette(chemin, png))
+            page.update()
+        page.update()
 
     def extraire_travail():
         from . import extraction
@@ -310,6 +365,7 @@ def main(page: ft.Page):
             ft.Text("Documents de cours", size=14,
                     weight=ft.FontWeight.BOLD),
             lbl_docs,
+            galerie,
             ft.Row([
                 cases_extraction["notions"],
                 cases_extraction["définitions"],
