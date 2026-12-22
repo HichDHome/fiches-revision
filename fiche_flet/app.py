@@ -107,8 +107,8 @@ def _dossier_fiches():
 
 def main(page: ft.Page):
     theme.appliquer_theme(page)
-    page.title = (icones.titre_fenetre("aperçu live") if icones
-                  else "Fiches-Révision — aperçu live")
+    page.title = (icones.titre_fenetre() if icones
+                  else "Fiches-Révision")
     page.padding = 0
     try:
         page.window.width = 1440
@@ -310,7 +310,8 @@ def main(page: ft.Page):
     lbl_docs = ft.Text("Aucun document", size=12, color=theme.MUTED)
     galerie = ft.Row(spacing=10, scroll=ft.ScrollMode.AUTO, height=225,
                      visible=False)
-    cases_extraction = {c: ft.Checkbox(label=c, value=True)
+    cases_extraction = {c: ft.Checkbox(label=c[0].upper() + c[1:],
+                                       value=True)
                         for c in ("notions", "définitions", "théories",
                                   "auteurs", "courants")}
     lbl_travail = ft.Text("", size=12, color=theme.MUTED, visible=False,
@@ -1186,8 +1187,8 @@ def main(page: ft.Page):
     def rafraichir_titre():
         lbl_titre_app.value = (icones.nom_app() if icones
                                else "Fiches-Révision")
-        page.title = (icones.titre_fenetre("aperçu live") if icones
-                      else "Fiches-Révision — aperçu live")
+        page.title = (icones.titre_fenetre() if icones
+                      else "Fiches-Révision")
         page.update()
 
     entete = ft.Container(
@@ -1196,7 +1197,7 @@ def main(page: ft.Page):
         content=ft.Row([
             ft.Column([
                 lbl_titre_app,
-                ft.Text("fiches de révision · aperçu live", size=11,
+                ft.Text("fiches de révision", size=11,
                         color="#FF9AA3B8"),
             ], spacing=1, expand=True),
             bouton_vue("fiche", "Fiche"),
