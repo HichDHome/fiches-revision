@@ -434,10 +434,14 @@ class EditeurSections:
 
     def _wiki_ligne(self, sec, i):
         """Propose l'alternative Wikipédia pour une ligne, même si une
-        définition existe déjà."""
+        définition existe déjà.
+
+        Si Wikipédia ne trouve pas d'article exact pour le terme, des
+        articles les plus pertinents sont proposés au choix.
+        """
         import threading
-        import apprendre_wiki
         from completion_wikipedia import _phrase
+        import wikipedia_suggestions as ws
         if i >= len(sec["lignes"]):
             return
         terme = sec["lignes"][i][0].strip()
@@ -451,14 +455,74 @@ class EditeurSections:
 
         def travail():
             try:
-                _t, extrait = apprendre_wiki.resume_wikipedia(terme)
+                _t, extrait = ws.resume(terme)
+                texte = _phrase(extrait)
+                if not texte:
+                    raise ValueError("résumé vide")
+                self._montrer_alternative(sec, i, terme, texte)
+            except Exception:
+                # pas d'article exact : proposer les plus pertinents
+                try:
+                    suggestions = ws.rechercher_articles(terme)
+                except Exception:
+                    suggestions = []
+                if suggestions and self.page is not None:
+                    self._montrer_suggestions(sec, i, terme, suggestions)
+                elif self.notifier:
+                    self.notifier(f"Wikipédia : « {terme} » introuvable.",
+                                  erreur=True)
+
+        threading.Thread(target=travail, daemon=True).start()
+
+    def _montrer_suggestions(self, sec, i, terme, suggestions):
+        """Choix parmi les articles Wikipédia les plus pertinents."""
+        if self.page is None:
+            return
+
+        def choisir(titre):
+            def clic(e):
+                self.page.pop_dialog()
+                self._charger_alternative(sec, i, terme, titre)
+            return clic
+
+        tuiles = [
+            ft.ListTile(
+                leading=ft.Icon(ft.Icons.ARTICLE_OUTLINED),
+                title=ft.Text(titre, size=13, weight=ft.FontWeight.BOLD),
+                subtitle=ft.Text(
+                    extrait[:160] + ("…" if len(extrait) > 160 else ""),
+                    size=11, color=theme.GRIS_TEXTE),
+                on_click=choisir(titre))
+            for titre, extrait in suggestions]
+        dlg = ft.AlertDialog(
+            modal=True,
+            title=ft.Text(f"Pas d'article exact pour « {terme} »"),
+            content=ft.Column(
+                [ft.Text("Articles Wikipédia les plus pertinents :",
+                         size=12, color=theme.GRIS_TEXTE)] + tuiles,
+                spacing=4, scroll=ft.ScrollMode.AUTO, width=560, height=360),
+            actions=[ft.TextButton(
+                "Annuler", on_click=lambda e: self.page.pop_dialog())])
+        self.page.show_dialog(dlg)
+
+    def _charger_alternative(self, sec, i, terme, titre):
+        """Charge le résumé de l'article choisi dans les suggestions."""
+        import threading
+        from completion_wikipedia import _phrase
+        import wikipedia_suggestions as ws
+        if self.notifier:
+            self.notifier(f"Wikipédia : lecture de « {titre} »…")
+
+        def travail():
+            try:
+                _t, extrait = ws.resume(titre)
                 texte = _phrase(extrait)
                 if not texte:
                     raise ValueError("résumé vide")
                 self._montrer_alternative(sec, i, terme, texte)
             except Exception:
                 if self.notifier:
-                    self.notifier(f"Wikipédia : « {terme} » introuvable.",
+                    self.notifier(f"Wikipédia : « {titre} » illisible.",
                                   erreur=True)
 
         threading.Thread(target=travail, daemon=True).start()
