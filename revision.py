@@ -24,7 +24,8 @@ def ues_glossaire(glossaire):
     return sorted(ues, key=lambda u: _cle_ue(u))
 
 
-def generer_questions(glossaire, nombre=10, seed=None, ue=None, priorite=None):
+def generer_questions(glossaire, nombre=10, seed=None, ue=None, priorite=None,
+                      a_revoir_seulement=False):
     """Retourne jusqu'à `nombre` questions à choix multiples.
 
     Chaque question contient le terme, la bonne définition, son UE et quatre
@@ -32,6 +33,8 @@ def generer_questions(glossaire, nombre=10, seed=None, ue=None, priorite=None):
     Si `ue` est fourni, seules les entrées de cette UE sont utilisées.
     `priorite` associe une clé normalisée à un rang (0 = prioritaire) ; les
     termes absents sont traités comme non vus. `seed` reproduit les tirages.
+    `a_revoir_seulement=True` ne retient que les notions marquées « à revoir »
+    (rang de priorité 0).
     """
     ue_cible = (_cle_ue(ue)
                 if ue and _cle_ue(ue) != "toutes les ue" else None)
@@ -44,6 +47,11 @@ def generer_questions(glossaire, nombre=10, seed=None, ue=None, priorite=None):
         definition = (entree.get("definition") or "").strip()
         if not terme or len(definition) < 10:
             continue
+        if a_revoir_seulement:
+            # rang 0 = « à revoir » dans la table de priorité
+            if not priorite or priorite.get(
+                    psychologie.normaliser(terme)) != 0:
+                continue
         cle_definition = _normaliser(definition)
         if cle_definition in definitions_vues:
             continue

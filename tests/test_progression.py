@@ -125,4 +125,68 @@ finally:
 assert len(appels) == 1
 assert appels[0]["termes"]["test session"]["erreurs"] == 1
 print("OK enregistrement d’une session QCM en une seule écriture")
+
+# --- Historique des sessions QCM ------------------------------------------
+session = progression.enregistrer_session_resume([
+    {"terme": "A", "ue": "Cognition", "correct": True},
+    {"terme": "B", "ue": "Cognition", "correct": True},
+    {"terme": "C", "ue": "Cognition", "correct": False},
+], ue="Cognition", quand="2026-01-10")
+assert session["total"] == 3 and session["correctes"] == 2
+assert session["erreurs"] == 1 and session["pourcentage"] == 67
+assert progression.enregistrer_session_resume([]) is None   # session vide ignorée
+hist = progression.historique_sessions()
+assert hist and hist[0]["ue"] == "Cognition"
+assert progression.historique_sessions(limite=1) == hist[:1]
+print("OK historique des sessions QCM (resume + limite)")
+
+# --- Réinitialisation ------------------------------------------------------
+# Recrée des termes (la session mockée plus haut n'a pas été écrite disque).
+progression.enregistrer_reponse("Alpha", "Cognition", True)
+progression.enregistrer_reponse("Beta", "Neurosciences", True)
+assert progression.reinitialiser_terme("Alpha") is True
+assert progression.reinitialiser_terme("Alpha") is False   # déjà effacé
+data_apres = progression.charger()
+assert "alpha" not in data_apres["termes"]
+n = progression.reinitialiser_ue("Cognition")
+assert n >= 1
+data_apres = progression.charger()
+assert all(e.get("ue") != "Cognition"
+           for e in data_apres["termes"].values())
+# L'autre UE est conservée.
+assert any(e.get("ue") == "Neurosciences"
+           for e in data_apres["termes"].values())
+print("OK réinitialisation d’un terme et d’une UE")
+
+# --- Mode « à revoir uniquement » ------------------------------------------
+# Il faut au moins 4 définitions pour former les choix : on crée 4 notions
+# « à revoir » (rang de priorité 0) et une acquise.
+glossaire_revoir = {
+    cle: {"terme": terme, "ue": "Cognition",
+          "definition": f"Définition suffisamment longue pour {terme}."}
+    for cle, terme in enumerate(
+        ["Rev A", "Rev B", "Rev C", "Rev D", "Acquis X"])
+}
+data_revoir = {"termes": {
+    # les clés doivent être les formes normalisées (minuscules)
+    **{f"rev {lettre.lower()}": {"terme": f"Rev {lettre}", "vues": 1,
+                                  "erreurs": 1, "acquis": False,
+                                  "a_revoir": True}
+       for lettre in "ABCD"},
+    "acquis x": {"terme": "Acquis X", "vues": 2, "erreurs": 0,
+                 "acquis": True, "a_revoir": False},
+}}
+priorite_revoir = progression.ordre_priorite(glossaire_revoir, data_revoir)
+questions_revoir = generer_questions(
+    glossaire_revoir, nombre=4, seed=4, priorite=priorite_revoir,
+    a_revoir_seulement=True)
+termes_revoir = {q["terme"] for q in questions_revoir}
+assert termes_revoir == {"Rev A", "Rev B", "Rev C", "Rev D"}, termes_revoir
+assert "Acquis X" not in termes_revoir
+# Sans notions à revoir, la génération est vide.
+questions_none = generer_questions(
+    glossaire_revoir, nombre=4, seed=4, priorite={},
+    a_revoir_seulement=True)
+assert questions_none == []
+print("OK mode QCM « à revoir uniquement »")
 print("TOUS LES TESTS DE PROGRESSION ET DE BASE PSY SONT PASSÉS")

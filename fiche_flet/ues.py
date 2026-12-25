@@ -114,43 +114,132 @@ def construire(page, get_ue_courante, notifier, sur_changement=None):
             notifier(str(ex), erreur=True)
 
     liste_progressions = ft.Column(spacing=6)
+    liste_historique = ft.Column(spacing=4)
+    f_filtre_prog_ue = ft.Dropdown(
+        label="Filtrer UE", value="Toutes les UE", width=220, text_size=12,
+        options=[ft.dropdown.Option("Toutes les UE")])
+    f_filtre_prog_statut = ft.Dropdown(
+        label="Filtrer statut", value="Tous", width=160, text_size=12,
+        options=[ft.dropdown.Option(v) for v in
+                 ("Tous", "Acquis", "À revoir", "En cours", "Non vu")])
+    # Flet 1.1.4 : on_change s'assigne après la création du Dropdown
+    f_filtre_prog_ue.on_change = lambda e: maj_progressions()
+    f_filtre_prog_statut.on_change = lambda e: maj_progressions()
+
+    def _confirmer_reinit_ue(nom_ue):
+        import progression
+        page.pop_dialog()
+        n = progression.reinitialiser_ue(nom_ue)
+        notifier(f"Progression réinitialisée pour « {nom_ue} » "
+                 f"({n} terme(s) effacé(s)).")
+        maj_progressions()
+        if sur_changement:
+            sur_changement()
+
+    def _demander_reinit_ue(nom_ue):
+        dlg = ft.AlertDialog(
+            modal=True,
+            title=ft.Text(f"Réinitialiser « {nom_ue} » ?"),
+            content=ft.Text(
+                "Les statuts et scores de progression de cette UE seront "
+                "effacés (le glossaire lui-même est conservé).", width=420),
+            actions=[
+                ft.TextButton("Annuler", on_click=lambda e: page.pop_dialog()),
+                ft.FilledButton(
+                    "Réinitialiser",
+                    on_click=lambda e: _confirmer_reinit_ue(nom_ue))])
+        page.show_dialog(dlg)
 
     def maj_progressions():
-        """Panneau « Mes progressions » : acquises vs à parfaire par UE."""
+        """Panneau « Mes progressions » : résumés par UE avec filtres, détail
+        par statut, réinitialisation et historique des sessions QCM."""
+        import memoire
+        import progression
         try:
-            import memoire
-            import progression
             glossaire = memoire.charger().get("glossaire", {})
             resumes = progression.resumes_ues(glossaire)
+            data = progression.charger()
         except Exception:
-            resumes = {}
+            glossaire, resumes = {}, {}
+            data = {"termes": {}, "sessions": []}
+
+        # met à jour les options du filtre UE
+        ues = sorted(resumes, key=str.casefold)
+        choices = ["Toutes les UE"] + ues
+        f_filtre_prog_ue.options = [ft.dropdown.Option(c) for c in choices]
+        if f_filtre_prog_ue.value not in choices:
+            f_filtre_prog_ue.value = "Toutes les UE"
+        filtre_ue = f_filtre_prog_ue.value
+        filtre_statut = f_filtre_prog_statut.value
+
         cartes = []
-        for nom_ue, res in sorted(resumes.items(),
-                                  key=lambda kv: kv[0].casefold()):
-            cartes.append(ft.Container(
-                content=ft.Column([
-                    ft.Row([
-                        ft.Text(nom_ue, size=12, weight=ft.FontWeight.BOLD,
-                                expand=True),
-                        ft.Text(f"{res['pourcentage']} %", size=11,
-                                color=theme.ACCENT),
-                    ], spacing=4),
-                    ft.ProgressBar(
-                        value=(res["pourcentage"] / 100) if res["total"] else 0,
-                        height=6),
-                    ft.Text(
-                        f"{res['acquis']} acquise(s) · {res['a_revoir']} à parfaire"
-                        + (f" · {res['en_cours']} en cours"
-                           if res["en_cours"] else "")
-                        + f" · {res['total']} au total",
-                        size=10, color=theme.MUTED),
-                ], spacing=3),
-                bgcolor=theme.PANEL_HAUT, border_radius=10,
-                padding=ft.Padding(8, 6, 8, 6)))
+        if filtre_statut == "Tous":
+            for nom_ue, res in sorted(resumes.items(),
+                                      key=lambda kv: kv[0].casefold()):
+                if filtre_ue != "Toutes les UE" and nom_ue != filtre_ue:
+                    continue
+                cartes.append(ft.Container(
+                    content=ft.Column([
+                        ft.Row([
+                            ft.Text(nom_ue, size=12, weight=ft.FontWeight.BOLD,
+                                    expand=True),
+                            ft.Text(f"{res['pourcentage']} %", size=11,
+                                    color=theme.ACCENT),
+                            ft.IconButton(
+                                icon=ft.Icons.RESTART_ALT, icon_size=16,
+                                tooltip=f"Réinitialiser la progression de "
+                                        f"« {nom_ue} »",
+                                on_click=lambda e, u=nom_ue:
+                                _demander_reinit_ue(u)),
+                        ], spacing=4),
+                        ft.ProgressBar(
+                            value=(res["pourcentage"] / 100)
+                            if res["total"] else 0, height=6),
+                        ft.Text(
+                            f"{res['acquis']} acquise(s) · "
+                            f"{res['a_revoir']} à parfaire"
+                            + (f" · {res['en_cours']} en cours"
+                               if res["en_cours"] else "")
+                            + f" · {res['total']} au total",
+                            size=10, color=theme.MUTED),
+                    ], spacing=3),
+                    bgcolor=theme.PANEL_HAUT, border_radius=10,
+                    padding=ft.Padding(8, 6, 8, 6)))
+        else:
+            # détail des termes portant le statut choisi
+            statut_cible = {"Acquis": "acquis", "À revoir": "a_revoir",
+                            "En cours": "en_cours",
+                            "Non vu": "non_vu"}[filtre_statut]
+            for nom_ue in sorted(resumes, key=str.casefold):
+                if filtre_ue != "Toutes les UE" and nom_ue != filtre_ue:
+                    continue
+                resume = progression.resume_par_ue(glossaire, data,
+                                                   ue=nom_ue)
+                for e in resume["entrees"]:
+                    if e["statut"] != statut_cible:
+                        continue
+                    cartes.append(ft.Container(
+                        content=ft.Row([
+                            ft.Text(e["terme"], size=12, expand=True),
+                            ft.Text(e["ue"], size=10, color=theme.MUTED),
+                            ft.Text(f"{e['correctes']}✓/{e['erreurs']}✗",
+                                    size=10, color=theme.MUTED),
+                        ], spacing=8),
+                        bgcolor=theme.PANEL_HAUT, border_radius=10,
+                        padding=ft.Padding(8, 6, 8, 6)))
         liste_progressions.controls = cartes or [ft.Text(
             "Aucune progression pour l’instant : lance un QCM pour suivre "
             "tes notions (acquises vs à parfaire).",
             size=11, color=theme.MUTED)]
+
+        # historique des sessions QCM (plus récentes d'abord)
+        sessions = progression.historique_sessions(data, limite=8)
+        liste_historique.controls = [
+            ft.Text(f"{s['date']} · {s['ue']} : {s['correctes']}/{s['total']} "
+                    f"({s['pourcentage']} %)", size=11, color=theme.MUTED)
+            for s in sessions
+        ] or [ft.Text("Aucune session QCM enregistrée.", size=11,
+                      color=theme.MUTED)]
 
     carte_ues = ft.Container(
         content=ft.Column([
@@ -164,7 +253,11 @@ def construire(page, get_ue_courante, notifier, sur_changement=None):
             liste_ues,
             ft.Container(height=1, bgcolor=theme.hexc(theme.LIGNE)),
             ft.Text("Mes progressions", size=13, weight=ft.FontWeight.BOLD),
+            ft.Row([f_filtre_prog_ue, f_filtre_prog_statut], spacing=8,
+                   wrap=True, run_spacing=6),
             liste_progressions,
+            ft.Text("Historique QCM", size=12, weight=ft.FontWeight.BOLD),
+            liste_historique,
         ], spacing=10, expand=True),
         bgcolor=theme.PANEL, border_radius=theme.RAYON_CARTE,
         border=theme.bordure(1, theme.LIGNE),

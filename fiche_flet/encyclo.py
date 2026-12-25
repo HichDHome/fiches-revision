@@ -342,6 +342,14 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
         tooltip="Choisis l'UE dont les notions seront interrogées par le "
                 "QCM « Réviser » (Toutes les UE par défaut).",
         options=[ft.dropdown.Option("Toutes les UE")])
+    f_nb_qcm = ft.Dropdown(
+        label="Questions", value="10", width=120, text_size=13,
+        tooltip="Nombre de questions du QCM.",
+        options=[ft.dropdown.Option(v) for v in ("5", "10", "15", "20")])
+    cb_revoir_qcm = ft.Checkbox(
+        label="À revoir uniquement", value=False,
+        tooltip="Ne poser que les questions sur les notions marquées "
+                "« à revoir ».")
     liste_glossaire = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO,
                                 expand=True)
 
@@ -833,7 +841,8 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
         import memoire
         from . import qcm
         qcm.ouvrir_qcm(page, memoire.charger().get("glossaire", {}), notifier,
-                       ue=f_ue_qcm.value)
+                       ue=f_ue_qcm.value, nombre=int(f_nb_qcm.value or 10),
+                       a_revoir_seulement=cb_revoir_qcm.value)
 
     def injecter_base_psychologie(_=None):
         from base_psychologie import injecter_dans_memoire
@@ -918,6 +927,8 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
                 ft.FilledTonalButton(
                     "Réviser (QCM)", on_click=lancer_qcm,
                     style=theme.style_bouton_secondaire()),
+                f_nb_qcm,
+                cb_revoir_qcm,
                 ft.IconButton(icon=ft.Icons.REFRESH,
                               tooltip="Actualiser",
                               on_click=lambda e: rafraichir_glossaire()),

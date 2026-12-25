@@ -24,7 +24,7 @@ def _chemin():
 
 
 def _vide():
-    return {"version": 1, "termes": {}}
+    return {"version": 1, "termes": {}, "sessions": []}
 
 
 def _normaliser(texte):
@@ -46,6 +46,8 @@ def charger():
     base.update(data or {})
     if not isinstance(base.get("termes"), dict):
         base["termes"] = {}
+    if not isinstance(base.get("sessions"), list):
+        base["sessions"] = []
     return base
 
 
@@ -182,3 +184,71 @@ def ordre_priorite(glossaire, data=None):
             "a_revoir": 0, "non_vu": 1, "en_cours": 2, "acquis": 3,
         }.get(statut_courant, 4)
     return priorite
+
+
+# ----------------------------------------------------------------------------
+# Historique des sessions QCM
+# ----------------------------------------------------------------------------
+def enregistrer_session_resume(reponses, ue="Toutes les UE", quand=None):
+    """Ajoute un résumé de session QCM à l'historique.
+
+    Les réponses elles-mêmes sont persistées individuellement pendant la
+    session ; ce résumé sert uniquement à l'historique des scores. Ne pas
+    l'appeler si aucune réponse n'a été donnée.
+    """
+    reponses = [r for r in (reponses or []) if r.get("terme")]
+    if not reponses:
+        return None
+    correctes = sum(1 for r in reponses if r.get("correct"))
+    total = len(reponses)
+    data = charger()
+    entree = {
+        "date": (quand or date.today().isoformat()),
+        "ue": ue or "Toutes les UE",
+        "total": total,
+        "correctes": correctes,
+        "erreurs": total - correctes,
+        "pourcentage": round(100 * correctes / total) if total else 0,
+    }
+    data["sessions"].append(entree)
+    sauvegarder(data)
+    return entree
+
+
+def historique_sessions(data=None, limite=None):
+    """Retourne l'historique des sessions QCM, de la plus récente à la plus
+    ancienne. `limite` borne le nombre de sessions retournées."""
+    data = data if data is not None else charger()
+    sessions = list(data.get("sessions") or [])
+    sessions.reverse()       # la plus récente d'abord
+    return sessions[:limite] if limite else sessions
+
+
+# ----------------------------------------------------------------------------
+# Réinitialisation (contrôle qualité / remise à zéro)
+# ----------------------------------------------------------------------------
+def reinitialiser_terme(terme):
+    """Supprime la progression d'un terme. Retourne True si supprimé."""
+    data = charger()
+    cle = _normaliser(terme)
+    if cle in data["termes"]:
+        del data["termes"][cle]
+        sauvegarder(data)
+        return True
+    return False
+
+
+def reinitialiser_ue(ue):
+    """Supprime la progression de toutes les notions d'une UE.
+
+    Retourne le nombre de termes supprimés.
+    """
+    data = charger()
+    cible = _cle_ue(ue)
+    a_supprimer = [cle for cle, e in data["termes"].items()
+                   if _cle_ue(e.get("ue") or "Général") == cible]
+    for cle in a_supprimer:
+        del data["termes"][cle]
+    if a_supprimer:
+        sauvegarder(data)
+    return len(a_supprimer)

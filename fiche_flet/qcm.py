@@ -56,23 +56,33 @@ def _cartes_analyse(analyse):
     return cartes
 
 
-def ouvrir_qcm(page, glossaire, notifier, ue=None):
-    """Ouvre un QCM de 10 questions maximum, éventuellement limité à une UE.
+def ouvrir_qcm(page, glossaire, notifier, ue=None, nombre=10,
+               a_revoir_seulement=False):
+    """Ouvre un QCM de `nombre` questions maximum, éventuellement limité à une
+    UE et/ou aux notions « à revoir ».
 
     Les termes sont priorisés selon leur progression. **Chaque réponse est
     persistée immédiatement** dans `progression.json` : aucune réponse n'est
-    perdue, même si la fenêtre est fermée en cours de session. Le bilan final
-    indique le score, les erreurs et la répartition par UE.
+    perdue, même si la fenêtre est fermée en cours de session. Un résumé de
+    session est tracé dans l'historique à la fin ou à la fermeture. Le bilan
+    final indique le score, les erreurs et la répartition par UE.
     """
-    from progression import enregistrer_reponse, ordre_priorite
+    from progression import (enregistrer_reponse, enregistrer_session_resume,
+                             ordre_priorite)
     from revision import QcmSession, generer_questions
 
     ue_selection = (ue or "Toutes les UE").strip() or "Toutes les UE"
+    nombre = max(4, int(nombre or 10))
+    priorite = ordre_priorite(glossaire)
     questions = generer_questions(
-        glossaire, nombre=10, ue=ue_selection,
-        priorite=ordre_priorite(glossaire))
+        glossaire, nombre=nombre, ue=ue_selection, priorite=priorite,
+        a_revoir_seulement=a_revoir_seulement)
     if not questions:
-        if ue_selection != "Toutes les UE":
+        if a_revoir_seulement:
+            notifier("Aucune notion « à revoir » disponible pour ce QCM. "
+                     "Fais d'abord un QCM classique ou complète le glossaire.",
+                     erreur=True)
+        elif ue_selection != "Toutes les UE":
             notifier(
                 f"Il faut au moins 4 définitions distinctes dans l’UE "
                 f"« {ue_selection} » pour lancer un QCM. Choisis une autre UE "
@@ -82,6 +92,18 @@ def ouvrir_qcm(page, glossaire, notifier, ue=None):
                      "un QCM.", erreur=True)
         return None
     session = QcmSession(questions)
+    session_tracee = False
+
+    def tracer_session():
+        """Trace le résumé de session dans l'historique, une seule fois."""
+        nonlocal session_tracee
+        if session_tracee or not session.reponses:
+            return
+        session_tracee = True
+        try:
+            enregistrer_session_resume(session.reponses, ue=ue_selection)
+        except Exception:
+            pass       # l'historique est un appoint, jamais un bloqueur
 
     lbl_progression = ft.Text(size=12, color=theme.MUTED)
     lbl_question = ft.Text(size=17, weight=ft.FontWeight.BOLD,
@@ -122,6 +144,7 @@ def ouvrir_qcm(page, glossaire, notifier, ue=None):
     def afficher():
         if session.termine:
             analyse = session.analyse()
+            tracer_session()
             lbl_progression.value = "Analyse du QCM · progression enregistrée"
             lbl_question.value = (
                 f"Score final : {session.score}/{len(session.questions)} "
@@ -156,7 +179,9 @@ def ouvrir_qcm(page, glossaire, notifier, ue=None):
         btn_suivant.disabled = True
 
     def fermer(_=None):
-        # Les réponses sont déjà persistées une par une dans `repondre()`.
+        # Les réponses sont déjà persistées une par une dans `repondre()` ;
+        # on trace juste le résumé de session pour l'historique.
+        tracer_session()
         page.pop_dialog()
 
     titre_ue = "" if ue_selection == "Toutes les UE" else f" — {ue_selection}"
