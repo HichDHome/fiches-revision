@@ -4,8 +4,11 @@ nombre de DataColumns, y compris avec des données de tableau irrégulières."""
 import json
 import os
 import sys
+import tempfile
 
 sys.stdout.reconfigure(errors="replace")
+# Isoler les données de la machine réelle (mémoire, paramètres…)
+os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="fiches-table-")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import flet as ft

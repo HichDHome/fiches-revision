@@ -377,7 +377,7 @@ def construire(page, get_ue_courante, notifier, sur_changement=None):
         page.update()
 
     def badge_ressources(_=None):
-        f_terme.focus()
+        page.run_task(f_terme.focus)
         page.update()
 
     vue = ft.Column([

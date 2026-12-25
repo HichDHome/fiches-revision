@@ -6,6 +6,10 @@ import tempfile
 
 sys.stdout.reconfigure(errors="replace")
 os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="fiches-enrichir-")
+# Isoler de la configuration réelle de la machine : la clé Pixabay peut être
+# définie dans l'environnement utilisateur, ce qui rendrait le test
+# « Pixabay inactif sans clé » dépendant de la config de l'utilisateur.
+os.environ.pop("PIXABAY_API_KEY", None)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import memoire

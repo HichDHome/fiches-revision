@@ -6,6 +6,8 @@ import tempfile
 import types
 
 sys.stdout.reconfigure(errors="replace")
+# Isoler les données de la machine réelle (mémoire, paramètres…)
+os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="fiches-export-pdf-")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import export_pdf

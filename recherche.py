@@ -21,6 +21,8 @@ import argparse
 import json
 import os
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -40,9 +42,23 @@ def charger_sources():
 
 
 def _get(url, timeout=15):
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8", errors="replace"))
+    """GET JSON avec retries anti-429 (rate-limit des sources ouvertes).
+
+    En cas de réponse 429, attend avec un backoff exponentiel et réessaie
+    jusqu'à 3 fois avant de propager l'erreur à l'appelant.
+    """
+    pause = 4.0
+    for essai in range(3):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode("utf-8", errors="replace"))
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or essai == 2:
+                raise
+            time.sleep(pause)
+            pause *= 2
+    raise RuntimeError("Source inaccessible (rate-limit persistant)")
 
 
 # ----------------------------------------------------------------------------

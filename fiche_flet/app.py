@@ -1066,7 +1066,7 @@ def main(page: ft.Page):
         surlignage de la carte formulaire rend le clic explicite.
         """
         basculer_vue("fiche")
-        f_titre.focus()
+        page.run_task(f_titre.focus)
         carte_form.border = theme.bordure(2, theme.ACCENT)
         page.update()
 

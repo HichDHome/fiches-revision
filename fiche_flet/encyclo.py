@@ -959,7 +959,7 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
             notifier("Le scan des cours n’est pas disponible dans cette vue.")
 
     def badge_idees(_=None):
-        f_filtre.focus()
+        page.run_task(f_filtre.focus)
         page.update()
 
     def badge_ue(_=None):
@@ -969,7 +969,7 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
             notifier("Ouvre l’onglet UE pour gérer tes unités d’enseignement.")
 
     def badge_sources(_=None):
-        f_recherche.focus()
+        page.run_task(f_recherche.focus)
         page.update()
 
     bandeau = logos.bandeau_encyclo(
