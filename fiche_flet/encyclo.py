@@ -339,6 +339,8 @@ def construire(page, get_ue, notifier, sur_changement=None, scan_toutes=None,
                             on_change=lambda e: maj_liste_glossaire())
     f_ue_qcm = ft.Dropdown(
         label="UE du QCM", value="Toutes les UE", width=260, text_size=13,
+        tooltip="Choisis l'UE dont les notions seront interrogées par le "
+                "QCM « Réviser » (Toutes les UE par défaut).",
         options=[ft.dropdown.Option("Toutes les UE")])
     liste_glossaire = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO,
                                 expand=True)

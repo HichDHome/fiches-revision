@@ -107,6 +107,12 @@ assert dlg is not None and page.stack
 choix = walk_all(dlg, lambda c: isinstance(c, ft.ListTile), [])
 assert len(choix) == 4, len(choix)
 handler(choix[0], "on_click")(SimpleNamespace())
+# La réponse est persistée IMMÉDIATEMENT, sans attendre Suivant/Fermer :
+# c'est ce qui évite de tout perdre si la fenêtre est fermée en cours.
+suivi_immediate = progression.charger()
+assert sum(e["vues"] for e in suivi_immediate["termes"].values()) == 1, \
+    suivi_immediate
+print("OK réponse QCM persistée immédiatement (avant fermeture)")
 btn_suivant = walk_all(
     dlg.actions,
     lambda c: isinstance(c, ft.FilledButton) and texte_de(c) == "Suivant", [])[0]
@@ -118,6 +124,7 @@ fermer = walk_all(
     lambda c: isinstance(c, ft.TextButton) and texte_de(c) == "Fermer", [])[0]
 handler(fermer, "on_click")(SimpleNamespace())
 suivi = progression.charger()
-assert sum(e["vues"] for e in suivi["termes"].values()) == 1
-print("OK dialogue QCM : réponse, feedback, passage et sauvegarde à la fermeture")
+assert sum(e["vues"] for e in suivi["termes"].values()) == 1, \
+    "la réponse ne doit pas être comptée deux fois"
+print("OK dialogue QCM : réponse persistée une seule fois, pas de doublon")
 print("TOUS LES TESTS QCM SONT PASSÉS")
